@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SpoFlix - Müzik Dinle</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261020-tv2"></head>
+    <link rel="stylesheet" href="style.css?v=20261123-quality1"></head>
 <body>
 
     <div class="app-container">
@@ -17,23 +17,6 @@
                 <span>SpoFlix</span>
             </div>
 
-            <button class="nav-item settings-nav" onclick="openSettings()" title="Ayarlar">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.43 12.98c.04-.32.07-.65.07-.98s-.02-.66-.07-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.4 7.4 0 0 0-1.69-.98L14.5 2.42A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42L9.13 5.07c-.61.25-1.18.58-1.69.98l-2.49-1a.49.49 0 0 0-.61.22l-2 3.46a.5.5 0 0 0 .12.64l2.11 1.65c-.04.32-.08.65-.08.98s.03.66.08.98l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46c.12.22.37.31.61.22l2.49-1c.51.4 1.08.73 1.69.98l.38 2.65c.04.24.25.42.49.42h4c.24 0 .45-.18.49-.42l.38-2.65c.61-.25 1.18-.58 1.69-.98l2.49 1c.24.09.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65zM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5z"/></svg>
-                Ayarlar
-            </button>
-
-            <button type="button" class="nav-item modes-nav" onclick="toggleAudioModes()" title="Ses Modları" aria-expanded="false">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 10h2v4H4v-4zm4-3h2v10H8V7zm4-4h2v18h-2V3zm4 7h2v4h-2v-4zm4-3h2v10h-2V7z"/></svg>
-                Ses Modları
-            </button>
-            <div id="audioModesPanel" class="audio-modes-panel" hidden>
-                <span class="audio-modes-label">SES MODU</span>
-                <button type="button" class="audio-mode-option" data-audio-mode="normal" onclick="setAudioMode('normal')">Standart</button>
-                <button type="button" class="audio-mode-option" data-audio-mode="boost" onclick="setAudioMode('boost')">🔊 Ses Artırma (+150%)</button>
-                <button type="button" class="audio-mode-option" data-audio-mode="bass" onclick="setAudioMode('bass')">⚡ Bas Artırma</button>
-                <button type="button" class="audio-mode-option" data-audio-mode="nightcore" onclick="setAudioMode('nightcore')">🌙 Nightcore</button>
-            </div>
-            
             <div class="nav-menu">
                 <button class="nav-item active" data-view="home" onclick="navigateTo('home')">
                     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
@@ -66,10 +49,9 @@
 
         <main class="main-wrapper">
             <div class="header">
-                <div style="display:flex; gap:16px; align-items:center;">
-                    <!-- Go back button / dummy -->
-                    <button style="background: rgba(0,0,0,0.7); border-radius:50%; width:32px; height:32px; display:flex; align-items:center; justify-content:center;">
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="white"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg>
+                <div class="header-leading">
+                    <button class="header-home-button" type="button" onclick="navigateTo('home')" aria-label="Ana sayfaya dön" title="Ana sayfa">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg>
                     </button>
                 </div>
                 
@@ -80,7 +62,7 @@
 
                 <div class="header-actions">
                     <div class="header-modes-area" style="position:relative;">
-                        <button type="button" class="header-action-btn" onclick="toggleAudioModes()" title="Ses Modları" aria-label="Ses Modları" id="headerAudioModesBtn">
+                        <button type="button" class="header-action-btn" onclick="toggleAudioModes()" title="Ses Modları" aria-label="Ses Modları" aria-expanded="false" id="headerAudioModesBtn">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M4 10h2v4H4v-4zm4-3h2v10H8V7zm4-4h2v18h-2V3zm4 7h2v4h-2v-4zm4-3h2v10h-2V7z"/></svg>
                         </button>
                         <div id="headerAudioModesMenu" class="header-audio-modes-menu" hidden>
@@ -121,22 +103,21 @@
                 
                 <div id="view-home" class="view active">
                     <div class="hero-section">
-                        <div id="heroParticles" class="hero-particles"></div>
+                        <div id="heroParticles" class="hero-particles" aria-hidden="true"></div>
                         <div class="hero-content">
-                            <h1 class="hero-title">İyi Akşamlar</h1>
+                            <span class="hero-eyebrow">SPOFLIX · MÜZİK KEŞFİ</span>
+                            <h1 class="hero-title">Müziğini keşfet</h1>
+                            <p class="hero-description">Türkiye'de öne çıkan şarkılara göz at.</p>
                             <p class="tv-remote-hint">Uzaktan kumanda: ok tuşlarıyla gezin · OK ile seç · Geri: ana sayfa</p>
                         </div>
                     </div>
 
-                    <div class="section-header" style="align-items:center;">
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            <span style="font-size:22px;">🔥</span>
-                            <div>
-                                <h2 class="section-title" style="margin:0;">YouTube Türkiye Trendleri</h2>
-                                <span class="turkey-trends-source" style="display:block;margin-top:2px;">Şu an en çok dinlenen şarkılar</span>
-                            </div>
+                    <div class="section-header home-section-header">
+                        <div class="home-section-copy">
+                            <h2 class="section-title">Türkiye trendleri</h2>
+                            <span class="turkey-trends-source">YouTube'da öne çıkan müzikler</span>
                         </div>
-                        <span class="yt-live-badge"><span class="yt-live-dot"></span>CANLI</span>
+                        <span class="home-source-badge">YOUTUBE</span>
                     </div>
                     <div id="turkeyTrendGrid"></div>
                 </div>
@@ -186,8 +167,8 @@
 
                 <div id="view-liked" class="view">
                     <div class="playlist-banner">
-                        <div class="playlist-art" style="background: linear-gradient(135deg, #450af5, #c4efd9);">
-                            <span style="font-size: 80px;">❤️</span>
+                        <div class="playlist-art">
+                            <span>❤️</span>
                         </div>
                         <div class="playlist-info">
                             <span class="playlist-type">Çalma Listesi</span>
@@ -461,11 +442,39 @@
                 <strong>Sessiz</strong>
                 <button id="settingsMuteButton" class="settings-switch" onclick="toggleSettingsMute()" aria-pressed="false">Kapalı</button>
             </div>
+            <div class="settings-row settings-quality-row">
+                <div>
+                    <strong>Ses Kalitesi</strong>
+                    <span>Jamendo parçalarında akış biçimini değiştirir.</span>
+                </div>
+                <select id="settingsAudioQuality" class="settings-select" onchange="setAudioQuality(this.value)" aria-label="Ses kalitesi">
+                    <option value="low">Düşük</option>
+                    <option value="medium">Orta</option>
+                    <option value="high">Yüksek</option>
+                    <option value="veryHigh">Çok yüksek</option>
+                    <option value="maximum">Maksimum</option>
+                </select>
+                <span class="settings-help">Jamendo akış biçimleri: MP3, MP3 VBR, OGG ve FLAC. Çok yüksek ile maksimum kayıpsız FLAC kullanır; YouTube ve diğer kaynaklar kendi kalitesini seçer.</span>
+            </div>
+            <div class="settings-row settings-choice-row">
+                <div class="settings-inline-label">
+                    <strong>Uyku Zamanlayıcısı</strong>
+                    <span id="sleepTimerStatus">Kapalı</span>
+                </div>
+                <select id="sleepTimerSelect" class="settings-select settings-timer-select" onchange="setSleepTimer(this.value)" aria-label="Uyku zamanlayıcısı">
+                    <option value="0">Kapalı</option>
+                    <option value="5">5 dakika</option>
+                    <option value="10">10 dakika</option>
+                    <option value="15">15 dakika</option>
+                    <option value="30">30 dakika</option>
+                    <option value="60">60 dakika</option>
+                </select>
+            </div>
             <div class="settings-row settings-choice-row">
                 <strong>Tema</strong>
                 <div class="settings-theme-buttons">
-                    <button onclick="setSettingsTheme('dark')">Koyu</button>
-                    <button onclick="setSettingsTheme('light')">Açık</button>
+                    <button onclick="setSettingsTheme('dark')">Siyah</button>
+                    <button onclick="setSettingsTheme('light')">Beyaz</button>
                 </div>
             </div>
             <button class="settings-reset" onclick="resetSettings()">Ayarları sıfırla</button>
@@ -477,7 +486,7 @@
                 var userAgent = navigator.userAgent || '';
                 var isTvBrowser = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(userAgent);
                 var appScript = document.createElement('script');
-                appScript.src = isTvBrowser ? 'app-tv.js?v=20261020-tv2' : 'app.js?v=20261020-tv2';
+                appScript.src = isTvBrowser ? 'app-tv.js?v=20261123-quality1' : 'app.js?v=20261123-quality1';
                 document.body.appendChild(appScript);
             }());
         </script>

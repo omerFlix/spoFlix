@@ -15,10 +15,29 @@ const state = {
   playToken: 0,
   lyricLines: [], lyricTrackId: null, activeLyricIndex: -1, lyricRequestId: 0, lyricOffsets: {},
   audioMode: localStorage.getItem('spoflix_audio_mode') || 'normal',
+  audioQuality: localStorage.getItem('spoflix_audio_quality') || 'medium',
   isBoosted: localStorage.getItem('spoflix_boost') === 'true',
   boostMultiplier: 2.5,
   searchQuery: '',
+  unplayableYouTubeIds: new Set(),
 };
+
+const JAMENDO_AUDIO_FORMATS = {
+  low: 'mp31',
+  medium: 'mp32',
+  high: 'ogg',
+  veryHigh: 'flac',
+  maximum: 'flac'
+};
+let sleepTimerTimeout = null;
+let sleepTimerInterval = null;
+let sleepTimerEndsAt = 0;
+
+if (!JAMENDO_AUDIO_FORMATS[state.audioQuality]) state.audioQuality = 'medium';
+
+function getJamendoAudioFormat(quality = state.audioQuality) {
+  return JAMENDO_AUDIO_FORMATS[quality] || JAMENDO_AUDIO_FORMATS.medium;
+}
 
 const isTvBrowser = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(navigator.userAgent || '');
 
@@ -239,17 +258,12 @@ function toggleBoost() {
 }
 
 function toggleAudioModes() {
-  const panel = document.getElementById('audioModesPanel');
   const headerMenu = document.getElementById('headerAudioModesMenu');
-  const button = document.querySelector('.modes-nav');
-  
-  if (headerMenu) {
-    headerMenu.hidden = !headerMenu.hidden;
-  }
-  if (panel) {
-    panel.hidden = !panel.hidden;
-    button?.setAttribute('aria-expanded', String(!panel.hidden));
-  }
+  const button = document.getElementById('headerAudioModesBtn');
+  if (!headerMenu) return;
+
+  headerMenu.hidden = !headerMenu.hidden;
+  button?.setAttribute('aria-expanded', String(!headerMenu.hidden));
   updateAudioModeUI();
 }
 
@@ -377,11 +391,14 @@ async function searchJamendo(q,l=25) {
     url.searchParams.set('format', 'json');
     url.searchParams.set('limit', l);
     url.searchParams.set('search', q);
-    url.searchParams.set('audioformat', 'mp32');
+    const audioFormat = getJamendoAudioFormat();
+    url.searchParams.set('audioformat', audioFormat);
     const r = await fetch(url);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return (await r.json()).results.filter(t => t.audio).map(t => ({
       id: 'jamendo_' + t.id,
+      jamendoTrackId: String(t.id),
+      qualityFormat: audioFormat,
       name: t.name || 'Bilinmeyen Şarkı',
       artist: t.artist_name || 'Bilinmeyen Sanatçı',
       album: t.album_name || 'Single',
@@ -393,6 +410,23 @@ async function searchJamendo(q,l=25) {
       isFullSong: true
     }));
   } catch (e) { console.error('Jamendo error:', e); return []; }
+}
+async function fetchJamendoAudioUrl(trackId, quality = state.audioQuality) {
+  const url = new URL('https://api.jamendo.com/v3.0/tracks/');
+  url.searchParams.set('client_id', 'a58ddd6d');
+  url.searchParams.set('format', 'json');
+  url.searchParams.set('id', String(trackId));
+  url.searchParams.set('limit', '1');
+  url.searchParams.set('audioformat', getJamendoAudioFormat(quality));
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Jamendo HTTP ${response.status}`);
+  const data = await response.json();
+  return data.results?.[0]?.audio || '';
+}
+function getJamendoTrackId(track) {
+  if (track?.jamendoTrackId) return String(track.jamendoTrackId);
+  const match = /^jamendo_(.+)$/.exec(String(track?.id || ''));
+  return match ? match[1] : '';
 }
 async function searchYouTube(q,l=10) {
   try {
@@ -706,8 +740,8 @@ function navigateTo(v) {
   if (isTvBrowser) setTimeout(() => focusFirstTvElement(v), 0);
 }
 function updateBgGradient(v) {
-  const g=document.getElementById('mainBgGradient'),grads={home:'linear-gradient(180deg,rgba(29,185,84,0.15)0%,transparent 100%)',search:'linear-gradient(180deg,rgba(124,58,237,0.15)0%,transparent 100%)',library:'linear-gradient(180deg,rgba(59,130,246,0.15)0%,transparent 100%)',liked:'linear-gradient(180deg,rgba(124,58,237,0.2)0%,transparent 100%)',playlist:'linear-gradient(180deg,rgba(29,185,84,0.2)0%,transparent 100%)',upload:'linear-gradient(180deg,rgba(233,30,140,0.15)0%,transparent 100%)'};
-  g.style.background=grads[v]||grads.home;
+  const g = document.getElementById('mainBgGradient');
+  if (g) g.style.background = `linear-gradient(180deg, rgba(var(--accent-rgb), ${v === 'liked' ? '0.2' : '0.14'}) 0%, transparent 100%)`;
 }
 
 // ── Search ──
@@ -748,7 +782,8 @@ function handleSearch(q) {
     const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     const normalizedQuery = normalize(query);
     const terms = normalizedQuery.split(/\s+/).filter(Boolean);
-    const candidates = [...youtubeTracks, ...audiusTracks, ...jamendoTracks, ...deezerTracks];
+    const playableYouTubeTracks = youtubeTracks.filter((track) => !state.unplayableYouTubeIds.has(track.youtubeId));
+    const candidates = [...playableYouTubeTracks, ...audiusTracks, ...jamendoTracks, ...deezerTracks];
     const seen = new Set();
     const tracks = candidates.filter((track) => {
       if (!track || (!track.isFullSong && !String(track.id || '').startsWith('local_'))) return false;
@@ -807,10 +842,9 @@ async function loadGenrePlaylist(genre) {
   navigateTo('playlist'); state.currentGenre=genre; state.loadedTrackIds=new Set();
   const emojis={pop:'🎤',rock:'🎸','hip hop':'🎧',jazz:'🎷',electronic:'🎹','r&b':'🎙️','türkçe pop':'🇹🇷',latin:'💃','k-pop':'🌸',indie:'🌙',classical:'🎻',metal:'🤘','pop hits':'🔥',workout:'💪',edm:'🎉',lofi:'🌙',reggae:'🌴',techno:'⚡',ambient:'🌌','arabic pop':'🎵','herems 2.0':'🔥'};
   const names={pop:'Pop',rock:'Rock Klasikleri','hip hop':'Hip-Hop Vibes',jazz:'Jazz Koleksiyonu',electronic:'Electronic Party','r&b':'R&B Mood','türkçe pop':'Türkçe Pop',latin:'Latin Ateşi','k-pop':'K-Pop Dünyası',indie:'Indie Keşifler',classical:'Klasik Müzik',metal:'Metal Zone','pop hits':'Pop Hits 🔥',workout:'Workout Mix 💪',edm:'EDM Party 🎉',lofi:'Lo-Fi Beats 🌙',reggae:'Reggae Vibes 🌴',techno:'Techno Underground ⚡',ambient:'Ambient Dreams 🌌','arabic pop':'Arabesk 🎵','herems 2.0':'Herems 2.0'};
-  const colors={pop:['#e91e8c','#ff6b9d'],rock:['#e74c3c','#c0392b'],'hip hop':['#f39c12','#e67e22'],jazz:['#2ecc71','#27ae60'],electronic:['#3498db','#2980b9'],'r&b':['#9b59b6','#8e44ad'],'türkçe pop':['#e74c3c','#c0392b'],latin:['#f97316','#ea580c'],'k-pop':['#ec4899','#a855f7'],indie:['#6366f1','#4f46e5'],classical:['#1abc9c','#16a085'],metal:['#374151','#111827'],edm:['#06b6d4','#0891b2'],lofi:['#8b5cf6','#6d28d9'],reggae:['#22c55e','#16a34a'],techno:['#3b82f6','#1d4ed8'],ambient:['#6366f1','#4338ca'],'arabic pop':['#14b8a6','#0d9488'],'herems 2.0':['#e91e8c','#7c3aed']};
-  const emoji=emojis[genre]||'🎵',name=names[genre]||genre.charAt(0).toUpperCase()+genre.slice(1),c=colors[genre]||['#1db954','#191414'];
+  const emoji=emojis[genre]||'🎵',name=names[genre]||genre.charAt(0).toUpperCase()+genre.slice(1);
   document.getElementById('playlistEmoji').textContent=emoji; document.getElementById('playlistTitle').textContent=name;
-  document.getElementById('playlistArt').style.background=`linear-gradient(135deg,${c[0]},${c[1]})`;
+  document.getElementById('playlistArt').style.background='linear-gradient(135deg,var(--bg-tertiary),var(--bg-elevated))';
   const tld=document.getElementById('playlistTrackList'); tld.innerHTML='<div class="loading-spinner"><div class="spinner"></div></div>';
   const lmb=document.getElementById('loadMoreBtn'); if(lmb) lmb.style.display='none';
   const tracks=await getTracksByGenre(genre,50); state.currentPlaylistTracks=tracks;
@@ -1161,7 +1195,6 @@ function toggleRepeat() {
 }
 function playFromGrid(gid,idx) { const gd=window['_gridData_'+gid]||[]; if(gd.length>0) { state.queue=[...gd]; state.queueIndex=idx; playTrack(state.queue[state.queueIndex]); } }
 function playFromPlaylist(idx) { state.queue=[...state.currentPlaylistTracks]; state.queueIndex=idx; playTrack(state.queue[state.queueIndex]); }
-function openYouTube(artist,name) { window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(artist+' '+name),'_blank','noopener'); }
 
 function getEventClientX(e) {
   if (e.touches && e.touches.length > 0) return e.touches[0].clientX;
@@ -1294,25 +1327,40 @@ function renderRecentlyPlayed() {
   window._gridData_recentlyPlayedGrid=state.recentlyPlayed.slice(0,12);
   grid.innerHTML=state.recentlyPlayed.slice(0,12).map((t,i)=>renderTrackCard(t,i,'recentlyPlayedGrid')).join('');
 }
-function showToast(msg) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.remove('tv-playback-error'); t.classList.add('show'); clearTimeout(t._timeout); t._timeout=setTimeout(()=>t.classList.remove('show'),2500); }
-function showTvYoutubeFallback(track) {
+function showToast(msg) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.remove('tv-playback-error', 'youtube-playback-fallback'); t.classList.add('show'); clearTimeout(t._timeout); t._timeout=setTimeout(()=>t.classList.remove('show'),2500); }
+function showYoutubePlaybackFallback(track, errorCode) {
   const toast = document.getElementById('toast');
   if (!toast || !track?.youtubeId) return;
+  if ([5, 100, 101, 150].includes(Number(errorCode))) state.unplayableYouTubeIds.add(track.youtubeId);
   while (toast.firstChild) toast.removeChild(toast.firstChild);
   const message = document.createElement('span');
-  message.textContent = 'Bu şarkı TV tarayıcısında gömülü çalınamadı.';
-  const link = document.createElement('a');
-  link.href = `https://www.youtube.com/watch?v=${encodeURIComponent(track.youtubeId)}`;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  link.className = 'tv-youtube-fallback';
-  link.textContent = 'YouTube’da aç';
+  const messages = {
+    2: 'YouTube video bilgisi geçersiz.',
+    5: 'YouTube oynatıcı bu videoyu başlatamadı.',
+    100: 'Video kaldırılmış, gizli ya da erişime kapalı.',
+    101: 'Video sahibi uygulama içinde oynatmaya izin vermiyor.',
+    150: 'Video sahibi uygulama içinde oynatmaya izin vermiyor.',
+    153: 'YouTube oynatıcı bağlantıyı doğrulayamadı.'
+  };
+  message.className = 'youtube-fallback-message';
+  message.textContent = messages[errorCode] || 'Bu video uygulama içinde çalınamadı.';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'youtube-fallback-action';
+  button.textContent = 'Uygun sürüm ara';
+  button.addEventListener('click', () => {
+    const query = `${track.artist || ''} ${track.name || ''}`.trim();
+    toast.classList.remove('show', 'tv-playback-error', 'youtube-playback-fallback');
+    navigateTo('search');
+    handleSearch(query);
+  });
   toast.appendChild(message);
-  toast.appendChild(link);
-  toast.classList.add('show', 'tv-playback-error');
+  toast.appendChild(button);
+  toast.classList.add('show', 'youtube-playback-fallback');
+  if (isTvBrowser) toast.classList.add('tv-playback-error');
   clearTimeout(toast._timeout);
-  toast._timeout = setTimeout(() => toast.classList.remove('show', 'tv-playback-error'), 15000);
-  setTimeout(() => link.focus(), 0);
+  toast._timeout = setTimeout(() => toast.classList.remove('show', 'tv-playback-error', 'youtube-playback-fallback'), 15000);
+  setTimeout(() => button.focus(), 0);
 }
 function formatTime(s) { if(!s||isNaN(s)) return '0:00'; const m=Math.floor(s/60),sec=Math.floor(s%60); return m+':'+sec.toString().padStart(2,'0'); }
 function escapeHtml(s) { if(!s) return ''; const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
@@ -1440,6 +1488,9 @@ function syncSettingsUI() {
     muteButton.textContent = state.isMuted ? 'Açık' : 'Kapalı';
     muteButton.setAttribute('aria-pressed', String(state.isMuted));
   }
+  const qualitySelect = document.getElementById('settingsAudioQuality');
+  if (qualitySelect) qualitySelect.value = state.audioQuality;
+  updateSleepTimerStatus();
   updateAudioModeUI();
 }
 
@@ -1467,8 +1518,103 @@ function setSettingsTheme(theme) {
   applyTheme(theme);
   showToast(theme === 'light' ? 'Açık tema seçildi.' : 'Koyu tema seçildi.');
 }
+function updateSleepTimerStatus() {
+  const status = document.getElementById('sleepTimerStatus');
+  const select = document.getElementById('sleepTimerSelect');
+  const remaining = Math.max(0, Math.ceil((sleepTimerEndsAt - Date.now()) / 1000));
+  if (status) status.textContent = remaining ? `Kalan ${formatTime(remaining)}` : 'Kapalı';
+  if (select && !remaining && !sleepTimerTimeout) select.value = '0';
+}
+function setSleepTimer(minutes) {
+  const duration = Math.max(0, Number(minutes) || 0);
+  clearTimeout(sleepTimerTimeout);
+  clearInterval(sleepTimerInterval);
+  sleepTimerTimeout = null;
+  sleepTimerInterval = null;
+  sleepTimerEndsAt = 0;
+  if (!duration) {
+    updateSleepTimerStatus();
+    showToast('Uyku zamanlayıcısı kapatıldı.');
+    return;
+  }
+  sleepTimerEndsAt = Date.now() + duration * 60 * 1000;
+  sleepTimerInterval = setInterval(updateSleepTimerStatus, 1000);
+  sleepTimerTimeout = setTimeout(() => {
+    clearInterval(sleepTimerInterval);
+    sleepTimerInterval = null;
+    sleepTimerTimeout = null;
+    sleepTimerEndsAt = 0;
+    if (state.playbackMode === 'youtube' && ytPlayerReady && ytPlayer?.pauseVideo) ytPlayer.pauseVideo();
+    else audio.pause();
+    state.isPlaying = false;
+    updatePlayerUI();
+    updatePlayingStates();
+    updateSleepTimerStatus();
+    showToast('Uyku zamanlayıcısı müziği durdurdu.');
+  }, duration * 60 * 1000);
+  updateSleepTimerStatus();
+  showToast(`${duration} dakika sonra müzik duracak.`);
+}
+async function setAudioQuality(quality) {
+  if (!JAMENDO_AUDIO_FORMATS[quality]) return;
+  state.audioQuality = quality;
+  localStorage.setItem('spoflix_audio_quality', quality);
+  const qualitySelect = document.getElementById('settingsAudioQuality');
+  if (qualitySelect) qualitySelect.value = quality;
+
+  const track = state.currentTrack;
+  const jamendoId = getJamendoTrackId(track);
+  if (!jamendoId || state.playbackMode !== 'audio') {
+    showToast('Kalite tercihi kaydedildi. Bu kaynağın kalitesini yayın sağlayıcısı belirliyor.');
+    return;
+  }
+
+  const myToken = state.playToken;
+  const wasPlaying = state.isPlaying;
+  const oldTime = audio.currentTime || 0;
+  showToast('Seçilen ses kalitesi uygulanıyor...');
+  try {
+    const streamUrl = await fetchJamendoAudioUrl(jamendoId, quality);
+    if (myToken !== state.playToken) return;
+    if (!streamUrl) throw new Error('Bu parça için seçilen ses biçimi bulunamadı.');
+
+    track.jamendoTrackId = jamendoId;
+    track.qualityFormat = getJamendoAudioFormat(quality);
+    track.previewUrl = streamUrl;
+    audio.pause();
+    state.isPlaying = false;
+    const audioSrc = '/api/stream?url=' + encodeURIComponent(streamUrl);
+    audio.addEventListener('loadedmetadata', () => {
+      if (myToken !== state.playToken) return;
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        audio.currentTime = Math.min(oldTime, Math.max(0, audio.duration - 0.25));
+      }
+      if (wasPlaying) {
+        audio.play().then(() => {
+          if (myToken !== state.playToken) return;
+          state.isPlaying = true;
+          updatePlayerUI();
+          updatePlayingStates();
+        }).catch(() => {
+          if (myToken !== state.playToken) return;
+          state.isPlaying = false;
+          updatePlayerUI();
+        });
+      }
+      updatePlayerUI();
+      showToast(`Ses biçimi uygulandı: ${track.qualityFormat.toUpperCase()}`);
+    }, { once: true });
+    audio.src = audioSrc;
+    audio.load();
+  } catch (error) {
+    console.warn('Jamendo audio quality change failed:', error);
+    showToast(error.message || 'Ses kalitesi değiştirilemedi.');
+  }
+}
 function resetSettings() {
   setSettingsVolume(80);
+  setAudioQuality('medium');
+  setSleepTimer(0);
   state.isMuted = false;
   applyTheme('dark');
   syncSettingsUI();
@@ -1767,6 +1913,7 @@ document.addEventListener('click', (e) => {
   const headerBtn = document.getElementById('headerAudioModesBtn');
   if (headerMenu && !headerMenu.hidden && !headerMenu.contains(e.target) && !headerBtn?.contains(e.target)) {
     headerMenu.hidden = true;
+    headerBtn?.setAttribute('aria-expanded', 'false');
   }
 });
 // ── 1. YOUTUBE FALLBACK PLAYER SİSTEMİ ──
@@ -1812,11 +1959,16 @@ function onYouTubeIframeAPIReady() {
         clearInterval(ytTimeInterval);
         state.isPlaying = false;
         updatePlayerUI();
-        if (isTvBrowser) showTvYoutubeFallback(state.currentTrack);
-        else showToast('Bu şarkı YouTube üzerinden oynatılamıyor. Başka bir şarkı seç.');
+        updatePlayingStates();
+        console.warn('YouTube embed playback failed:', event.data, expectedVideoId);
+        showYoutubePlaybackFallback(state.currentTrack, event.data);
       },
       'onAutoplayBlocked': () => {
-        if (isTvBrowser && state.currentTrack?.youtubeId) showTvYoutubeFallback(state.currentTrack);
+        if (!state.currentTrack?.youtubeId) return;
+        state.isPlaying = false;
+        updatePlayerUI();
+        updatePlayingStates();
+        showYoutubePlaybackFallback(state.currentTrack);
       },
     }
   });
@@ -1879,7 +2031,7 @@ function stopCurrentPlayback() {
   document.getElementById('progressFill').style.width = '0%';
 }
 
-function playTrack(track) {
+async function playTrack(track) {
   if(!track) {
     state.errorCount++;
     if(state.errorCount < state.maxErrors) setTimeout(() => playNext(), 500);
@@ -1912,6 +2064,22 @@ function playTrack(track) {
   
   if (track.previewUrl) {
     state.playbackMode = 'audio';
+    const jamendoId = getJamendoTrackId(track);
+    const desiredFormat = getJamendoAudioFormat();
+    if (jamendoId && track.qualityFormat !== desiredFormat) {
+      try {
+        const selectedUrl = await fetchJamendoAudioUrl(jamendoId);
+        if (myToken !== state.playToken) return;
+        if (selectedUrl) {
+          track.jamendoTrackId = jamendoId;
+          track.qualityFormat = desiredFormat;
+          track.previewUrl = selectedUrl;
+        }
+      } catch (error) {
+        console.warn('Selected Jamendo quality could not be loaded:', error);
+      }
+    }
+    if (myToken !== state.playToken) return;
     let audioSrc = track.previewUrl;
     if ((audioSrc.startsWith('http://') || audioSrc.startsWith('https://')) && !audioSrc.includes('/api/stream')) {
       audioSrc = '/api/stream?url=' + encodeURIComponent(track.previewUrl);

@@ -19,7 +19,7 @@ module.exports = async function youtubeTrending(request, response) {
   }
 
   const url = new URL('https://www.googleapis.com/youtube/v3/videos');
-  url.searchParams.set('part', 'snippet,contentDetails');
+  url.searchParams.set('part', 'snippet,contentDetails,status');
   url.searchParams.set('chart', 'mostPopular');
   url.searchParams.set('regionCode', 'TR');
   url.searchParams.set('videoCategoryId', '10');
@@ -36,7 +36,7 @@ module.exports = async function youtubeTrending(request, response) {
     }
 
     const items = (data.items || [])
-      .filter((video) => video.id && video.snippet?.liveBroadcastContent !== 'live' && video.snippet?.liveBroadcastContent !== 'upcoming')
+      .filter((video) => video.id && video.status?.embeddable === true && video.snippet?.liveBroadcastContent !== 'live' && video.snippet?.liveBroadcastContent !== 'upcoming')
       .map((video) => {
         const thumbnails = video.snippet?.thumbnails || {};
         const artwork = thumbnails.maxres?.url || thumbnails.high?.url || thumbnails.medium?.url || '';

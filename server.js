@@ -426,7 +426,7 @@ async function handleYouTubeTrending(parsed, res) {
   }
 
   const target = new URL('https://www.googleapis.com/youtube/v3/videos');
-  target.searchParams.set('part', 'snippet,contentDetails');
+  target.searchParams.set('part', 'snippet,contentDetails,status');
   target.searchParams.set('chart', 'mostPopular');
   target.searchParams.set('regionCode', 'TR');
   target.searchParams.set('videoCategoryId', '10');
@@ -438,7 +438,7 @@ async function handleYouTubeTrending(parsed, res) {
     const data = await upstream.json();
     if (!upstream.ok) throw new Error(`YouTube API HTTP ${upstream.status}`);
     const items = (data.items || [])
-      .filter((video) => video.id && video.snippet?.liveBroadcastContent !== 'live' && video.snippet?.liveBroadcastContent !== 'upcoming')
+      .filter((video) => video.id && video.status?.embeddable === true && video.snippet?.liveBroadcastContent !== 'live' && video.snippet?.liveBroadcastContent !== 'upcoming')
       .map((video) => {
         const thumbnails = video.snippet?.thumbnails || {};
         const artwork = thumbnails.maxres?.url || thumbnails.high?.url || thumbnails.medium?.url || '';

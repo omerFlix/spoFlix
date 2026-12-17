@@ -234,7 +234,7 @@ function startServer(port) {
  */
 const ALLOWED_AUDIO_HOSTS = [
   'audius.co', 'audius-content.com', 'altego.net', 'deezer.com', 'dzcdn.net',
-  'jamendo.com', 'jamendo.net', 'monophonic.digital', 'shakespearetech.com', 'soundhelix.com'
+  'jamendo.com', 'jamendo.net', 'monophonic.digital', 'open-audio-validator.com', 'shakespearetech.com', 'soundhelix.com'
 ];
 
 function parseAllowedAudioUrl(value) {

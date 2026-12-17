@@ -376,12 +376,9 @@ function mapAudiusTrack(track) {
   const art = track.artwork || {};
   // host null/undefined ise fallback yap; async getAudiusHost() cachelenmedi ise bozuk URL olur
   const host = state.audiusHost || 'https://discoveryprovider.audius.co';
-  let url = '';
-  if (track.stream && track.stream.url) {
-    url = track.stream.url;
-  } else {
-    url = `${host}/v1/tracks/${track.id}/stream?app_name=${APP_NAME}`;
-  }
+  // stream.url alanı artık imzasız/yetkisiz CDN adresleri döndürebiliyor (401).
+  // /v1/tracks/{id}/stream endpoint'i her istekte imzalı, çalışır bir adrese 302 verir.
+  const url = `${host}/v1/tracks/${track.id}/stream?app_name=${APP_NAME}`;
   return { id:'audius_'+track.id, name:track.title||'Bilinmeyen Şarkı', artist:track.user?.name||'Bilinmeyen Sanatçı', album:track.album||track.genre||'Single', artwork:art['480x480']||art['150x150']||getDefaultArtwork(track.title, track.user?.name), artworkSmall:art['150x150']||art['480x480']||getDefaultArtwork(track.title, track.user?.name), previewUrl:url, duration:track.duration||0, genre:track.genre||'', isFullSong:true };
 }
 async function searchJamendo(q,l=25) {

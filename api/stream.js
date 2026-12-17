@@ -9,6 +9,7 @@ const ALLOWED_HOSTS = [
   'jamendo.com',
   'jamendo.net',
   'monophonic.digital',
+  'open-audio-validator.com',
   'shakespearetech.com',
   'soundhelix.com'
 ];

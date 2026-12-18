@@ -1059,9 +1059,6 @@ async function loadLyricsForTrack(track) {
     proxyUrl.searchParams.set('al', track.album || '');
     proxyUrl.searchParams.set('d', String(Math.max(0, Math.round(Number(track.duration) || 0))));
     if (track.youtubeId) proxyUrl.searchParams.set('videoId', track.youtubeId);
-    if (track.appleMusicId || track.apple_music_id) {
-      proxyUrl.searchParams.set('appleMusicId', String(track.appleMusicId || track.apple_music_id));
-    }
     const response = await fetch(proxyUrl, { signal: controller.signal });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) throw new Error(data?.error || 'Şarkı sözleri servisine ulaşılamadı.');
@@ -1076,16 +1073,6 @@ async function loadLyricsForTrack(track) {
       }
       if (data._source) credit = `<div class="lyrics-note">${escapeHtml(data._source)}</div>`;
       if (!state.lyricLines.length && !data.plainLyrics?.trim()) throw new Error('Better Lyrics ve yedek kaynaklarda söz bulunamadı.');
-    } else if (state.lyricsProvider === 'applemusic') {
-      const lyrics = data.lyrics;
-      if (data.format === 'ttml') state.lyricLines = parseTtmlLyrics(lyrics);
-      else if (data.format === 'lrc') state.lyricLines = parseSyncedLyrics(lyrics);
-      else if (data.format === 'plain') {
-        content.innerHTML = `<div class="lyrics-plain">${escapeHtml(lyrics || '').replace(/\\n/g, '<br>')}</div>`;
-      }
-      if (!state.lyricLines.length && data.format !== 'plain') throw new Error('Apple Music eşleşmesinden gelen sözler okunamadı.');
-      const submitter = data.submitter;
-      credit = `<div class="lyrics-note">Lyrics from <a href="https://unison.betterlyrics.org/song/${encodeURIComponent(data.videoId || '')}" target="_blank" rel="noopener noreferrer">Unison</a>${submitter?.displayName ? ` · submitted by <a href="https://unison.betterlyrics.org/curator/${encodeURIComponent(submitter.keyId || '')}" target="_blank" rel="noopener noreferrer">${escapeHtml(submitter.displayName)}</a>` : ''}</div>`;
     } else {
       if (data.syncedLyrics) state.lyricLines = parseSyncedLyrics(data.syncedLyrics);
       else if (data.plainLyrics?.trim()) {

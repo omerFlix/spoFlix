@@ -1135,7 +1135,7 @@ function parseSyncedLyrics(rawLyrics) {
   }).sort((a, b) => a.time - b.time);
 }
 async function loadBraccatoStyles() {
-  const base = 'https://cdn.jsdelivr.net/npm/@braccato/core@1.22.0/styles/';
+  const base = 'https://cdn.jsdelivr.net/npm/@braccato/core@1.22.0/dist/styles/';
   const files = ['variables.css', 'lyrics.css', 'instrumental.css'];
   for (const file of files) {
     const id = 'braccato-style-' + file;

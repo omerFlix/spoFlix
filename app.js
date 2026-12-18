@@ -383,11 +383,15 @@ function mapAudiusTrack(track) {
 }
 async function searchJamendo(q,l=25) {
   try {
+    // Jamendo API doesn't support Turkish characters well - transliterate to Latin
+    const latinQuery = q.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/ş/gi, 's').replace(/ı/gi, 'i').replace(/ğ/gi, 'g')
+      .replace(/ü/gi, 'u').replace(/ö/gi, 'o').replace(/ç/gi, 'c');
     const url = new URL('https://api.jamendo.com/v3.0/tracks/');
     url.searchParams.set('client_id', 'a58ddd6d');
     url.searchParams.set('format', 'json');
     url.searchParams.set('limit', l);
-    url.searchParams.set('search', q);
+    url.searchParams.set('search', latinQuery);
     const audioFormat = getJamendoAudioFormat();
     url.searchParams.set('audioformat', audioFormat);
     const r = await fetch(url);
@@ -499,7 +503,11 @@ async function getTrendingTracks(t='week',l=20) {
 }
 async function searchAudius(q,l=50) {
   try {
-    const data = await audiusFetch('/tracks/search', { query: q, limit: l });
+    // Transliterate Turkish characters for better search results
+    const latinQuery = q.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/ş/gi, 's').replace(/ı/gi, 'i').replace(/ğ/gi, 'g')
+      .replace(/ü/gi, 'u').replace(/ö/gi, 'o').replace(/ç/gi, 'c');
+    const data = await audiusFetch('/tracks/search', { query: latinQuery, limit: l });
     if (Array.isArray(data) && data.length > 0) return data.map(mapAudiusTrack);
   } catch (e) {
     console.warn('Audius search fallback hit:', e);

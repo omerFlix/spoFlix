@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SpoFlix - Müzik Dinle</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261218-lyricsfix1"></head>
+    <link rel="stylesheet" href="style.css?v=20261218-lyricsfix2"></head>
 <body>
 
     <div class="app-container">
@@ -64,7 +64,6 @@
                         <div id="headerAudioModesMenu" class="header-audio-modes-menu" hidden>
                             <span class="audio-modes-label">SES MODU</span>
                             <button type="button" class="audio-mode-option" data-audio-mode="normal" onclick="setAudioMode('normal'); toggleAudioModes();">Standart</button>
-                            <button type="button" class="audio-mode-option" data-audio-mode="boost" onclick="setAudioMode('boost'); toggleAudioModes();">🔊 Ses Artırma</button>
                             <button type="button" class="audio-mode-option" data-audio-mode="bass" onclick="setAudioMode('bass'); toggleAudioModes();">⚡ Bas Artırma (Bass Boost)</button>
                             <button type="button" class="audio-mode-option" data-audio-mode="nightcore" onclick="setAudioMode('nightcore'); toggleAudioModes();">🌙 Nightcore</button>
                         </div>
@@ -241,9 +240,6 @@
                 </div>
             </div>
             <span id="volumeBadge" class="volume-badge">80%</span>
-            <button id="btnPlayerBoost" class="btn-boost" onclick="toggleBoost()" title="Ses Artırma (Boost Modu)">
-                <span>⚡ BOOST</span>
-            </button>
             <button id="lyricsBtn" class="control-btn lyrics-btn" onclick="toggleLyrics()" title="Şarkı sözlerini göster" aria-label="Şarkı sözlerini göster">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 0 0-9 9c0 2.5 1 4.8 2.7 6.5L4 21l2.5-1.5A9 9 0 1 0 12 3zm-1.5 8.5h3m-3 3h6"/></svg>
             </button>
@@ -323,7 +319,6 @@
                 </div>
                 <div class="settings-mode-btns">
                     <button type="button" class="settings-mode-btn" data-mode="normal" onclick="setAudioMode('normal')">Normal</button>
-                    <button type="button" class="settings-mode-btn" data-mode="boost" onclick="setAudioMode('boost')">🔊 Boost (dinamik ses)</button>
                     <button type="button" class="settings-mode-btn" data-mode="bass" onclick="setAudioMode('bass')">⚡ Bas (EQ)</button>
                     <button type="button" class="settings-mode-btn" data-mode="nightcore" onclick="setAudioMode('nightcore')">🌙 Nightcore</button>
                 </div>
@@ -387,7 +382,7 @@
                 var userAgent = navigator.userAgent || '';
                 var isTvBrowser = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(userAgent);
                 var appScript = document.createElement('script');
-                appScript.src = isTvBrowser ? 'app-tv.js?v=20261218-lyricsfix1' : 'app.js?v=20261218-lyricsfix1';
+                appScript.src = isTvBrowser ? 'app-tv.js?v=20261218-lyricsfix2' : 'app.js?v=20261218-lyricsfix2';
                 document.body.appendChild(appScript);
             }());
         </script>

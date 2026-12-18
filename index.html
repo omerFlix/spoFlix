@@ -353,10 +353,9 @@
                 </div>
                 <select id="settingsLyricsProvider" class="settings-select" onchange="setLyricsProvider(this.value)" aria-label="Şarkı sözü kaynağı">
                     <option value="betterlyrics">Better Lyrics</option>
-                    <option value="applemusic">Apple Music kataloğu</option>
                     <option value="lrclib">LRCLIB</option>
                 </select>
-                <span class="settings-help">Apple Music kataloğu artık sunucu üzerinden eşleşir; sözler Unison topluluk veritabanından gelir. Better Lyrics önce TTML, sonra Kugou ve LRCLIB yedeklerini dener. Uncached Better Lyrics parçaları API anahtarı gerektirebilir.</span>
+                <span class="settings-help">Better Lyrics önce TTML, sonra Kugou ve LRCLIB yedeklerini dener. Uncached Better Lyrics parçaları API anahtarı gerektirebilir.</span>
             </div>
             <div class="settings-row settings-choice-row">
                 <div class="settings-inline-label">
@@ -388,7 +387,7 @@
                 var userAgent = navigator.userAgent || '';
                 var isTvBrowser = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(userAgent);
                 var appScript = document.createElement('script');
-                appScript.src = isTvBrowser ? 'app-tv.js?v=20261218-sync7' : 'app.js?v=20261218-sync7';
+                appScript.src = isTvBrowser ? 'app-tv.js?v=20261218-audiofix1' : 'app.js?v=20261218-audiofix1';
                 document.body.appendChild(appScript);
             }());
         </script>

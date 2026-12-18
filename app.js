@@ -785,7 +785,13 @@ function handleSearch(q) {
     const tracks = candidates.filter((track) => {
       if (!track || (!track.isFullSong && !String(track.id || '').startsWith('local_'))) return false;
       const searchable = normalize(`${track.name || ''} ${track.artist || ''}`);
-      if (terms.some((term) => !searchable.includes(term))) return false;
+      // Gevşek arama: her terimden en az 3 karakterlik bir kısmı içeriyor mu?
+      const matches = terms.filter((term) => {
+        if (term.length < 2) return true; // çok kısa terimleri geç
+        const termPart = term.slice(0, Math.max(3, Math.floor(term.length * 0.7)));
+        return searchable.includes(termPart);
+      });
+      if (matches.length < terms.length && terms.length > 0) return false;
       const key = `${normalize(track.artist)}|${normalize(track.name)}`;
       if (!track.name || !track.artist || seen.has(key)) return false;
       seen.add(key);

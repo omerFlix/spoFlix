@@ -14,6 +14,7 @@ const state = {
   audiusHost: null, currentGenre: null, isLoadingMore: false, loadedTrackIds: new Set(),
   playToken: 0,
   lyricLines: [], lyricTrackId: null, activeLyricIndex: -1, lyricRequestId: 0,
+  rawLyricsForAnimation: '',
   lyricsProvider: ['betterlyrics', 'lrclib'].includes(localStorage.getItem('spoflix_lyrics_provider')) ? localStorage.getItem('spoflix_lyrics_provider') : 'betterlyrics',
   audioMode: localStorage.getItem('spoflix_audio_mode') || 'normal',
   audioQuality: localStorage.getItem('spoflix_audio_quality') || 'medium',
@@ -94,6 +95,8 @@ let masterGain = null;
 let dynamicsCompressor = null;
 let audioAnalyser = null;
 let audioMotionFrame = null;
+let lyricsAnimationFrame = 0;
+let braccatoModulesPromise = null;
 
 // iOS Safari / WebKit Arka Plan Ses Desteği
 if ('audioSession' in navigator) {
@@ -145,26 +148,26 @@ function initAudioEngine() {
     masterGain = audioContext.createGain();
     masterGain.gain.value = 1.0;
 
-    // Gerçek Tepe Limiter (Peak Limiter):
-    // Eşiği -1.5 dB yaparak basların ve boost'un boğulmasını önler; sadece hoparlör distorsiyonunu engeller.
+    // Hafif kompresyon; asıl kullanıcı gain'i kompresörden SONRA uygulanır.
+    // Böylece kompresör boost seviyesini tekrar ezmez.
     dynamicsCompressor = audioContext.createDynamicsCompressor();
-    dynamicsCompressor.threshold.value = -1.5;
-    dynamicsCompressor.knee.value = 18;
-    dynamicsCompressor.ratio.value = 8;
-    dynamicsCompressor.attack.value = 0.003;
-    dynamicsCompressor.release.value = 0.15;
+    dynamicsCompressor.threshold.value = -8;
+    dynamicsCompressor.knee.value = 12;
+    dynamicsCompressor.ratio.value = 4;
+    dynamicsCompressor.attack.value = 0.006;
+    dynamicsCompressor.release.value = 0.22;
 
     audioAnalyser = audioContext.createAnalyser();
-    audioAnalyser.fftSize = 128;
+    audioAnalyser.fftSize = 256;
 
-    // EQ → gerçek gain → compressor/peak kontrolü → analiz → çıkış.
+    // Kaynak → EQ → hafif kompresyon → gerçek çıkış gain'i → analiz → hoparlör.
     audioSource.connect(subBassFilter);
     subBassFilter.connect(bassFilter);
     bassFilter.connect(trebleFilter);
     trebleFilter.connect(audioModeGain);
-    audioModeGain.connect(masterGain);
-    masterGain.connect(dynamicsCompressor);
-    dynamicsCompressor.connect(audioAnalyser);
+    audioModeGain.connect(dynamicsCompressor);
+    dynamicsCompressor.connect(masterGain);
+    masterGain.connect(audioAnalyser);
     audioAnalyser.connect(audioContext.destination);
 
     applyAudioModeSettings();
@@ -180,16 +183,16 @@ function applyAudioModeSettings() {
 
   if (bassFilter && subBassFilter && trebleFilter && audioModeGain) {
     if (mode === 'boost') {
-      subBassFilter.gain.value = 6;
-      bassFilter.gain.value = 4;
-      trebleFilter.gain.value = 2;
-      audioModeGain.gain.value = 2.0;
+      subBassFilter.gain.value = 4;
+      bassFilter.gain.value = 5;
+      trebleFilter.gain.value = 1;
+      audioModeGain.gain.value = 1.0;
       rate = 1.0;
     } else if (mode === 'bass') {
-      subBassFilter.gain.value = 12;
-      bassFilter.gain.value = 10;
-      trebleFilter.gain.value = 2;
-      audioModeGain.gain.value = 1.8;
+      subBassFilter.gain.value = 7;
+      bassFilter.gain.value = 8;
+      trebleFilter.gain.value = 0;
+      audioModeGain.gain.value = 1.0;
       rate = 1.0;
     } else if (mode === 'nightcore') {
       subBassFilter.gain.value = 5;
@@ -215,41 +218,38 @@ function applyAudioModeSettings() {
 function applyVolumeSettings() {
   initAudioEngine();
   const boost = state.isBoosted ? state.boostMultiplier : 1.0;
-  // 0–300% gerçek Web Audio gain. Limiter/compressor zincirin sonunda pikleri kontrol eder.
-  const maxVolume = state.playbackMode === 'youtube' ? 1 : 3;
-  if (state.playbackMode === 'youtube' && state.volume > 1) state.volume = 1;
+  const isYouTube = state.playbackMode === 'youtube';
+  const maxVolume = isYouTube ? 1 : 3;
+  if (isYouTube && state.volume > 1) state.volume = 1;
   const effectiveGain = state.isMuted ? 0 : Math.min(maxVolume, Math.max(0, state.volume * boost));
 
-  // 1. HTML5 Audio (GainNode üzerinden ses yönetimi)
-  if (masterGain && audioContext) {
+  // HTML5 sesinde masterGain kompresörden sonra: Boost gerçekten çıkış seviyesini yükseltir.
+  if (!isYouTube && masterGain && audioContext) {
     try {
-      if (audioContext.state === 'suspended') {
-        audioContext.resume().catch(() => {});
-      }
-      masterGain.gain.setTargetAtTime(effectiveGain, audioContext.currentTime, 0.015);
-      audio.volume = 1.0;
-    } catch (e) {
-      audio.volume = Math.min(1.0, state.volume);
+      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+      masterGain.gain.setTargetAtTime(effectiveGain, audioContext.currentTime, 0.025);
+      audio.volume = 1;
+    } catch (error) {
+      console.warn('Web Audio gain uygulanamadı:', error);
+      audio.volume = Math.min(1, state.volume);
     }
-  } else {
-    audio.volume = Math.min(1.0, state.volume);
+  } else if (!isYouTube) {
+    audio.volume = Math.min(1, state.volume);
   }
 
-  // 2. YouTube Iframe API temel ses düzeyi
-  if (ytPlayerReady && ytPlayer && ytPlayer.setVolume) {
-    const ytVol = state.isMuted ? 0 : Math.min(100, Math.round(state.volume * 100));
-    ytPlayer.setVolume(ytVol);
+  // YouTube IFrame API yalnızca 0–100 kabul eder; iframe sesine Web Audio EQ uygulanamaz.
+  if (ytPlayerReady && ytPlayer?.setVolume) {
+    ytPlayer.setVolume(state.isMuted ? 0 : Math.min(100, Math.round(state.volume * 100)));
   }
 
-  // Masaüstü uygulamasında ses ayarlarını yalnızca sınırlandırılmış preload köprüsüne ilet.
   window.spoflixAudio?.setVolumeBoost({ multiplier: effectiveGain, mode: state.audioMode });
-
   updateVolumeUI();
 }
 
 function toggleBoost() {
   initAudioEngine();
   state.isBoosted = !state.isBoosted;
+  state.boostMultiplier = 1.75;
   localStorage.setItem('spoflix_boost', String(state.isBoosted));
   applyVolumeSettings();
   if (state.isBoosted) {
@@ -1043,6 +1043,8 @@ async function loadLyricsForTrack(track) {
   title.textContent = track.name;
   content.innerHTML = '<div class="lyrics-loading">Şarkı sözleri yükleniyor...</div>';
   state.lyricLines = [];
+  state.rawLyricsForAnimation = '';
+  cancelAnimationFrame(lyricsAnimationFrame);
   state.lyricTrackId = lyricTrackId;
   state.activeLyricIndex = -1;
   const controller = new AbortController();
@@ -1052,6 +1054,7 @@ async function loadLyricsForTrack(track) {
     const artistName = String(track.artist || '').replace(/\s*(official|vevo|records|channel).*$/i, '').trim();
     let lyrics = null;
     let credit = '';
+    let rawLyricsForAnimation = '';
 
     const proxyUrl = new URL('/api/lyrics', window.location.origin);
     proxyUrl.searchParams.set('provider', state.lyricsProvider);
@@ -1066,8 +1069,10 @@ async function loadLyricsForTrack(track) {
 
     if (state.lyricsProvider === 'betterlyrics') {
       if (data.ttml || data.lyrics && !data.syncedLyrics) {
-        state.lyricLines = parseTtmlLyrics(data.ttml || data.lyrics);
+        rawLyricsForAnimation = data.ttml || data.lyrics;
+        state.lyricLines = parseTtmlLyrics(rawLyricsForAnimation);
       } else if (data.syncedLyrics) {
+        rawLyricsForAnimation = data.syncedLyrics;
         state.lyricLines = parseSyncedLyrics(data.syncedLyrics);
       } else if (data.plainLyrics?.trim()) {
         content.innerHTML = `<div class="lyrics-plain">${escapeHtml(data.plainLyrics.trim()).replace(/\\n/g, '<br>')}</div><div class="lyrics-note">${escapeHtml(data._source || 'Zaman kodlu söz bulunamadı.')}</div>`;
@@ -1075,7 +1080,10 @@ async function loadLyricsForTrack(track) {
       if (data._source) credit = `<div class="lyrics-note">${escapeHtml(data._source)}</div>`;
       if (!state.lyricLines.length && !data.plainLyrics?.trim()) throw new Error('Better Lyrics ve yedek kaynaklarda söz bulunamadı.');
     } else {
-      if (data.syncedLyrics) state.lyricLines = parseSyncedLyrics(data.syncedLyrics);
+      if (data.syncedLyrics) {
+        rawLyricsForAnimation = data.syncedLyrics;
+        state.lyricLines = parseSyncedLyrics(data.syncedLyrics);
+      }
       else if (data.plainLyrics?.trim()) {
         content.innerHTML = `<div class="lyrics-plain">${escapeHtml(data.plainLyrics.trim()).replace(/\\n/g, '<br>')}</div><div class="lyrics-note">Zaman kodlu söz bulunamadı.</div>`;
       } else throw new Error('Bu parça için söz bulunamadı.');
@@ -1083,7 +1091,10 @@ async function loadLyricsForTrack(track) {
 
     if (requestId !== state.lyricRequestId || state.currentTrack?.id !== lyricTrackId) return;
     if (state.lyricLines.length) {
-      renderLyrics();
+      state.rawLyricsForAnimation = rawLyricsForAnimation;
+      const enhanced = rawLyricsForAnimation ? await renderBraccatoLyrics(rawLyricsForAnimation, requestId) : false;
+      if (requestId !== state.lyricRequestId || state.currentTrack?.id !== lyricTrackId) return;
+      if (!enhanced) renderLyrics();
       syncLyrics(getPlaybackTime());
     }
     if (credit) content.insertAdjacentHTML('beforeend', credit);
@@ -1159,7 +1170,57 @@ function parseSyncedLyrics(rawLyrics) {
     }));
   }).sort((a, b) => a.time - b.time);
 }
+async function loadBraccatoModules() {
+  if (!braccatoModulesPromise) {
+    braccatoModulesPromise = Promise.all([
+      import('https://esm.sh/@braccato/core/element'),
+      import('https://esm.sh/@braccato/parsers')
+    ]).then(([core, parsers]) => {
+      if (!customElements.get('braccato-lyrics')) {
+        const register = core.defineBraccatoLyrics || core.register || core.default;
+        if (typeof register === 'function') register();
+      }
+      return { parsers };
+    }).catch((error) => {
+      braccatoModulesPromise = null;
+      throw error;
+    });
+  }
+  return braccatoModulesPromise;
+}
+async function renderBraccatoLyrics(rawLyrics, requestId) {
+  const content = document.getElementById('lyricsContent');
+  if (!content || !rawLyrics) return false;
+  try {
+    const { parsers } = await loadBraccatoModules();
+    if (requestId !== state.lyricRequestId) return false;
+    const detectParser = parsers.detectParser || parsers.default?.detectParser;
+    if (typeof detectParser !== 'function') throw new Error('Braccato parser bulunamadı.');
+    const parser = detectParser(rawLyrics);
+    if (!parser?.parse) throw new Error('Şarkı sözü formatı desteklenmiyor.');
+    const element = document.createElement('braccato-lyrics');
+    element.className = 'braccato-lyrics';
+    element.setAttribute('aria-label', 'Senkronize şarkı sözleri');
+    element.lyrics = parser.parse(rawLyrics, Math.max(0, Number(state.currentTrack?.duration) || 0) * 1000);
+    if (!element.lyrics || !element.lyrics.length) throw new Error('Animasyon için zaman kodlu söz bulunamadı.');
+    content.replaceChildren(element);
+    cancelAnimationFrame(lyricsAnimationFrame);
+    const tick = () => {
+      if (!element.isConnected || requestId !== state.lyricRequestId) return;
+      element.currentTime = getPlaybackTime();
+      element.playing = state.isPlaying && (state.playbackMode !== 'audio' || !audio.paused);
+      lyricsAnimationFrame = requestAnimationFrame(tick);
+    };
+    tick();
+    return true;
+  } catch (error) {
+    console.info('Braccato kullanılamadı; klasik söz görünümüne dönülüyor:', error);
+    cancelAnimationFrame(lyricsAnimationFrame);
+    return false;
+  }
+}
 function renderLyrics() {
+  cancelAnimationFrame(lyricsAnimationFrame);
   const content = document.getElementById('lyricsContent');
   if (!content) return;
   content.innerHTML = state.lyricLines.map((line, index) =>
@@ -1548,8 +1609,7 @@ function setSettingsVolume(value) {
   state.isMuted = false;
   const maxVolume = state.playbackMode === 'youtube' ? 1 : 3;
   state.volume = Math.max(0, Math.min(maxVolume, num / 100));
-  state.isBoosted = false;
-  state.boostMultiplier = 1.25;
+  // Ses slider'ını oynatmak Boost anahtarını kapatmaz.
   applyVolumeSettings();
 }
 

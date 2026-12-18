@@ -1056,9 +1056,35 @@ async function loadLyricsForTrack(track) {
       const response = await fetch(url, { signal: controller.signal });
       const data = response.ok ? await response.json() : null;
       lyrics = data?.ttml || data?.lyrics || null;
-      if (!lyrics) throw new Error(response.status === 401 ? 'Better Lyrics bu şarkı için henüz önbelleğe alınmış söz bulamadı.' : 'Better Lyrics eşleşme bulamadı.');
-      state.lyricLines = parseTtmlLyrics(lyrics);
-      if (!state.lyricLines.length) throw new Error('Better Lyrics sözleri okunamadı.');
+
+      if (response.status === 401) {
+        // Better Lyrics keys are not currently issued to new integrations.
+        // Gracefully fall back to LRCLIB when this track is not in its cache.
+        const fallbackUrl = new URL('https://lrclib.net/api/get');
+        fallbackUrl.searchParams.set('track_name', trackName);
+        fallbackUrl.searchParams.set('artist_name', artistName);
+        let fallbackResponse = await fetch(fallbackUrl, { signal: controller.signal });
+        let fallbackData = fallbackResponse.ok ? await fallbackResponse.json() : null;
+        if (!fallbackData) {
+          const searchUrl = new URL('https://lrclib.net/api/search');
+          searchUrl.searchParams.set('q', `${trackName} ${artistName}`);
+          fallbackResponse = await fetch(searchUrl, { signal: controller.signal });
+          const results = fallbackResponse.ok ? await fallbackResponse.json() : [];
+          fallbackData = findMatchingLyrics(results, trackName, artistName);
+        }
+        if (fallbackData?.syncedLyrics) {
+          state.lyricLines = parseSyncedLyrics(fallbackData.syncedLyrics);
+        } else if (fallbackData?.plainLyrics?.trim()) {
+          content.innerHTML = `<div class="lyrics-plain">${escapeHtml(fallbackData.plainLyrics.trim()).replace(/\\n/g, '<br>')}</div><div class="lyrics-note">Better Lyrics önbelleğinde bulunamadı; LRCLIB yedeği kullanıldı. Zaman kodlu söz bulunamadı.</div>`;
+        } else {
+          throw new Error('Better Lyrics bu parçayı önbelleğinde bulamadı; LRCLIB yedeğinde de söz bulunamadı.');
+        }
+        if (state.lyricLines.length) credit = '<div class="lyrics-note">Better Lyrics önbelleğinde bulunamadı · LRCLIB yedeği kullanıldı.</div>';
+      } else {
+        if (!response.ok || !lyrics) throw new Error('Better Lyrics eşleşme bulamadı.');
+        state.lyricLines = parseTtmlLyrics(lyrics);
+        if (!state.lyricLines.length) throw new Error('Better Lyrics sözleri okunamadı.');
+      }
     } else if (state.lyricsProvider === 'applemusic') {
       let appleMusicId = track.appleMusicId || track.apple_music_id || null;
       if (!appleMusicId) {

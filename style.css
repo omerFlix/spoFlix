@@ -3869,3 +3869,33 @@ body.tv-mode .toast.tv-playback-error {
     transition: none !important;
   }
 }
+
+
+/* Timed karaoke highlighting */
+.lyric-line {
+  overflow: hidden;
+  transition: color .22s ease, transform .28s cubic-bezier(.2,.8,.2,1), background .28s ease, opacity .28s ease;
+  opacity: .62;
+}
+.lyric-line.active {
+  opacity: 1;
+  color: var(--text-primary);
+  transform: translateX(4px) scale(1.025);
+}
+.lyric-line.active::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 3px;
+  background: var(--accent-primary);
+  box-shadow: 0 0 10px var(--accent-glow);
+  transform: scaleX(var(--lyric-progress, 0));
+  transform-origin: left center;
+  transition: transform .12s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyric-line, .lyric-line.active::after { transition: none !important; }
+}

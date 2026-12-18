@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SpoFlix - Müzik Dinle</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261218-motion6"></head>
+    <link rel="stylesheet" href="style.css?v=20261218-sync7"></head>
 <body>
 
     <div class="app-container">
@@ -64,7 +64,7 @@
                         <div id="headerAudioModesMenu" class="header-audio-modes-menu" hidden>
                             <span class="audio-modes-label">SES MODU</span>
                             <button type="button" class="audio-mode-option" data-audio-mode="normal" onclick="setAudioMode('normal'); toggleAudioModes();">Standart</button>
-                            <button type="button" class="audio-mode-option" data-audio-mode="boost" onclick="setAudioMode('boost'); toggleAudioModes();">🔊 Ses Artırma (1000%'e kadar)</button>
+                            <button type="button" class="audio-mode-option" data-audio-mode="boost" onclick="setAudioMode('boost'); toggleAudioModes();">🔊 Ses Artırma</button>
                             <button type="button" class="audio-mode-option" data-audio-mode="bass" onclick="setAudioMode('bass'); toggleAudioModes();">⚡ Bas Artırma (Bass Boost)</button>
                             <button type="button" class="audio-mode-option" data-audio-mode="nightcore" onclick="setAudioMode('nightcore'); toggleAudioModes();">🌙 Nightcore</button>
                         </div>
@@ -316,7 +316,7 @@
                     <strong>Ses Seviyesi & Boost</strong>
                     <span id="settingsVolumeValue">80%</span>
                 </div>
-                <input id="settingsVolume" class="settings-range" type="range" min="0" max="1000" step="10" value="80" oninput="setSettingsVolume(this.value)">
+                <input id="settingsVolume" class="settings-range" type="range" min="0" max="250" step="5" value="80" oninput="setSettingsVolume(this.value)">
             </div>
             <div class="settings-row settings-choice-row">
                 <div>
@@ -325,7 +325,7 @@
                 </div>
                 <div class="settings-mode-btns">
                     <button type="button" class="settings-mode-btn" data-mode="normal" onclick="setAudioMode('normal')">Normal</button>
-                    <button type="button" class="settings-mode-btn" data-mode="boost" onclick="setAudioMode('boost')">🔊 Boost (1000%'e kadar)</button>
+                    <button type="button" class="settings-mode-btn" data-mode="boost" onclick="setAudioMode('boost')">🔊 Boost (en fazla %250)</button>
                     <button type="button" class="settings-mode-btn" data-mode="bass" onclick="setAudioMode('bass')">⚡ Bas (+360%)</button>
                     <button type="button" class="settings-mode-btn" data-mode="nightcore" onclick="setAudioMode('nightcore')">🌙 NC (+250%)</button>
                 </div>
@@ -390,7 +390,7 @@
                 var userAgent = navigator.userAgent || '';
                 var isTvBrowser = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(userAgent);
                 var appScript = document.createElement('script');
-                appScript.src = isTvBrowser ? 'app-tv.js?v=20261218-motion6' : 'app.js?v=20261218-motion6';
+                appScript.src = isTvBrowser ? 'app-tv.js?v=20261218-sync7' : 'app.js?v=20261218-sync7';
                 document.body.appendChild(appScript);
             }());
         </script>

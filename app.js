@@ -1057,8 +1057,9 @@ async function loadLyricsForTrack(track) {
       state.rawLyricsForAnimation = rawLyricsForAnimation;
       const enhanced = rawLyricsForAnimation ? await renderBraccatoLyrics(rawLyricsForAnimation, requestId) : false;
       if (requestId !== state.lyricRequestId || state.currentTrack?.id !== lyricTrackId) return;
-      if (!enhanced) renderLyrics();
-      syncLyrics(getPlaybackTime());
+      if (!enhanced) {
+        content.innerHTML = '<div class="lyrics-empty">Animasyonlu şarkı sözleri yüklenemedi. Konsolda Braccato hatası bulunabilir.</div>';
+      }
     }
     if (credit) content.insertAdjacentHTML('beforeend', credit);
   } catch (error) {
@@ -1134,7 +1135,7 @@ function parseSyncedLyrics(rawLyrics) {
   }).sort((a, b) => a.time - b.time);
 }
 async function loadBraccatoStyles() {
-  const base = 'https://cdn.jsdelivr.net/npm/@braccato/core@1.21.6/styles/';
+  const base = 'https://cdn.jsdelivr.net/npm/@braccato/core@1.22.0/styles/';
   const files = ['variables.css', 'lyrics.css', 'instrumental.css'];
   for (const file of files) {
     const id = 'braccato-style-' + file;
@@ -1156,7 +1157,7 @@ async function loadBraccatoStyles() {
 async function loadBraccatoModules() {
   if (!braccatoModulesPromise) {
     braccatoModulesPromise = Promise.all([
-      import('https://esm.sh/@braccato/core@1.21.6/element'),
+      import('https://esm.sh/@braccato/core@1.22.0/element'),
       import('https://esm.sh/@braccato/parsers@0.4.3'),
       loadBraccatoStyles()
     ]).then(([, parsers]) => {
@@ -1189,6 +1190,10 @@ async function renderBraccatoLyrics(rawLyrics, requestId) {
     element.style.height = '100%';
     element.style.minHeight = '0';
     element.style.overflowY = 'auto';
+    element.host = { getScrollElement: () => element };
+    element.addEventListener('braccato:error', (event) => {
+      console.error('Braccato renderer error:', event.detail?.phase, event.detail?.error);
+    });
     element.lyrics = parser.parse(rawLyrics, Math.max(0, Number(state.currentTrack?.duration) || 0) * 1000);
     if (!element.lyrics?.length) throw new Error('Animasyon için zaman kodlu söz bulunamadı.');
 

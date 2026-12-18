@@ -1053,35 +1053,24 @@ async function loadLyricsForTrack(track) {
       url.searchParams.set('al', track.album || '');
       url.searchParams.set('d', String(Math.max(0, Math.round(Number(track.duration) || 0))));
       if (track.youtubeId) url.searchParams.set('videoId', track.youtubeId);
-      const response = await fetch(url, { signal: controller.signal });
+      const proxyUrl = new URL('/api/lyrics', window.location.origin);
+      proxyUrl.searchParams.set('provider', 'betterlyrics');
+      proxyUrl.searchParams.set('s', trackName);
+      proxyUrl.searchParams.set('a', artistName);
+      proxyUrl.searchParams.set('al', track.album || '');
+      proxyUrl.searchParams.set('d', String(Math.max(0, Math.round(Number(track.duration) || 0))));
+      if (track.youtubeId) proxyUrl.searchParams.set('videoId', track.youtubeId);
+      const response = await fetch(proxyUrl, { signal: controller.signal });
       const data = response.ok ? await response.json() : null;
-      lyrics = data?.ttml || data?.lyrics || null;
-
-      if (response.status === 401) {
-        // Better Lyrics keys are not currently issued to new integrations.
-        // Gracefully fall back to LRCLIB when this track is not in its cache.
-        const fallbackUrl = new URL('https://lrclib.net/api/get');
-        fallbackUrl.searchParams.set('track_name', trackName);
-        fallbackUrl.searchParams.set('artist_name', artistName);
-        let fallbackResponse = await fetch(fallbackUrl, { signal: controller.signal });
-        let fallbackData = fallbackResponse.ok ? await fallbackResponse.json() : null;
-        if (!fallbackData) {
-          const searchUrl = new URL('https://lrclib.net/api/search');
-          searchUrl.searchParams.set('q', `${trackName} ${artistName}`);
-          fallbackResponse = await fetch(searchUrl, { signal: controller.signal });
-          const results = fallbackResponse.ok ? await fallbackResponse.json() : [];
-          fallbackData = findMatchingLyrics(results, trackName, artistName);
-        }
-        if (fallbackData?.syncedLyrics) {
-          state.lyricLines = parseSyncedLyrics(fallbackData.syncedLyrics);
-        } else if (fallbackData?.plainLyrics?.trim()) {
-          content.innerHTML = `<div class="lyrics-plain">${escapeHtml(fallbackData.plainLyrics.trim()).replace(/\\n/g, '<br>')}</div><div class="lyrics-note">Better Lyrics önbelleğinde bulunamadı; LRCLIB yedeği kullanıldı. Zaman kodlu söz bulunamadı.</div>`;
-        } else {
-          throw new Error('Better Lyrics bu parçayı önbelleğinde bulamadı; LRCLIB yedeğinde de söz bulunamadı.');
-        }
-        if (state.lyricLines.length) credit = '<div class="lyrics-note">Better Lyrics önbelleğinde bulunamadı · LRCLIB yedeği kullanıldı.</div>';
+      if (!response.ok || !data) throw new Error(data?.error || 'Şarkı sözleri servisine ulaşılamadı.');
+      if (data.syncedLyrics) {
+        state.lyricLines = parseSyncedLyrics(data.syncedLyrics);
+        credit = '<div class="lyrics-note">Better Lyrics bulunamadı · LRCLIB yedeği kullanıldı.</div>';
+      } else if (data.plainLyrics?.trim()) {
+        content.innerHTML = `<div class="lyrics-plain">${escapeHtml(data.plainLyrics.trim()).replace(/\\n/g, '<br>')}</div><div class="lyrics-note">LRCLIB yedeği · Zaman kodlu söz bulunamadı.</div>`;
       } else {
-        if (!response.ok || !lyrics) throw new Error('Better Lyrics eşleşme bulamadı.');
+        lyrics = data.ttml || data.lyrics || null;
+        if (!lyrics) throw new Error('Bu parça için Better Lyrics veya LRCLIB üzerinde söz bulunamadı.');
         state.lyricLines = parseTtmlLyrics(lyrics);
         if (!state.lyricLines.length) throw new Error('Better Lyrics sözleri okunamadı.');
       }
@@ -1125,18 +1114,13 @@ async function loadLyricsForTrack(track) {
       const submitter = result.data.submitter;
       credit = `<div class="lyrics-note">Lyrics from <a href="https://unison.betterlyrics.org/song/${encodeURIComponent(result.data.videoId || '')}" target="_blank" rel="noopener noreferrer">Unison</a>${submitter?.displayName ? ` · submitted by <a href="https://unison.betterlyrics.org/curator/${encodeURIComponent(submitter.keyId || '')}" target="_blank" rel="noopener noreferrer">${escapeHtml(submitter.displayName)}</a>` : ''}</div>`;
     } else {
-      const exactUrl = new URL('https://lrclib.net/api/get');
-      exactUrl.searchParams.set('track_name', trackName);
-      exactUrl.searchParams.set('artist_name', artistName);
-      let response = await fetch(exactUrl, { signal: controller.signal });
-      let data = response.ok ? await response.json() : null;
-      if (!data) {
-        const searchUrl = new URL('https://lrclib.net/api/search');
-        searchUrl.searchParams.set('q', `${trackName} ${artistName}`);
-        response = await fetch(searchUrl, { signal: controller.signal });
-        const results = response.ok ? await response.json() : [];
-        data = findMatchingLyrics(results, trackName, artistName);
-      }
+      const proxyUrl = new URL('/api/lyrics', window.location.origin);
+      proxyUrl.searchParams.set('provider', 'lrclib');
+      proxyUrl.searchParams.set('s', trackName);
+      proxyUrl.searchParams.set('a', artistName);
+      proxyUrl.searchParams.set('d', String(Math.max(0, Math.round(Number(track.duration) || 0))));
+      const response = await fetch(proxyUrl, { signal: controller.signal });
+      const data = response.ok ? await response.json() : null;
       if (data?.syncedLyrics) state.lyricLines = parseSyncedLyrics(data.syncedLyrics);
       else if (data?.plainLyrics?.trim()) {
         content.innerHTML = `<div class="lyrics-plain">${escapeHtml(data.plainLyrics.trim()).replace(/\n/g, '<br>')}</div><div class="lyrics-note">Zaman kodlu söz bulunamadı.</div>`;

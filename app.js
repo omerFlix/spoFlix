@@ -221,7 +221,8 @@ function applyVolumeSettings() {
   const isYouTube = state.playbackMode === 'youtube';
   const maxVolume = isYouTube ? 1 : 3;
   if (isYouTube && state.volume > 1) state.volume = 1;
-  const effectiveGain = state.isMuted ? 0 : Math.min(maxVolume, Math.max(0, state.volume * boost));
+  const modeGain = state.audioMode === 'boost' ? 1.5 : 1;
+  const effectiveGain = state.isMuted ? 0 : Math.min(maxVolume, Math.max(0, state.volume * boost * modeGain));
 
   // HTML5 sesinde masterGain kompresörden sonra: Boost gerçekten çıkış seviyesini yükseltir.
   if (!isYouTube && masterGain && audioContext) {

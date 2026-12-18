@@ -684,7 +684,7 @@ function handleTvRemoteKey(event) {
   }
   if (key === 'VolumeUp' || code === 447) {
     event.preventDefault();
-    state.volume = Math.min(1, state.volume + 0.05);
+    state.volume = Math.min(3, state.volume + 0.05);
     state.isMuted = false;
     applyVolumeSettings();
     return true;
@@ -1537,7 +1537,7 @@ function syncSettingsUI() {
   if (volume) volume.value = String(totalPct);
   if (value) {
     if (state.isMuted) value.textContent = 'Sessiz';
-    else if (state.isBoosted || totalPct > 100) value.textContent = `${totalPct}% (Boost 🔥)`;
+    else if (state.isBoosted) value.textContent = `${totalPct}% (Boost 🔥)`;
     else value.textContent = `${totalPct}%`;
   }
   if (muteButton) {

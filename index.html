@@ -64,7 +64,7 @@
                         <div id="headerAudioModesMenu" class="header-audio-modes-menu" hidden>
                             <span class="audio-modes-label">SES MODU</span>
                             <button type="button" class="audio-mode-option" data-audio-mode="normal" onclick="setAudioMode('normal'); toggleAudioModes();">Standart</button>
-                            <button type="button" class="audio-mode-option" data-audio-mode="boost" onclick="setAudioMode('boost'); toggleAudioModes();">🔊 Ses Artırma (+150%)</button>
+                            <button type="button" class="audio-mode-option" data-audio-mode="boost" onclick="setAudioMode('boost'); toggleAudioModes();">🔊 Ses Artırma (+500%)</button>
                             <button type="button" class="audio-mode-option" data-audio-mode="bass" onclick="setAudioMode('bass'); toggleAudioModes();">⚡ Bas Artırma (Bass Boost)</button>
                             <button type="button" class="audio-mode-option" data-audio-mode="nightcore" onclick="setAudioMode('nightcore'); toggleAudioModes();">🌙 Nightcore</button>
                         </div>
@@ -325,9 +325,9 @@
                 </div>
                 <div class="settings-mode-btns">
                     <button type="button" class="settings-mode-btn" data-mode="normal" onclick="setAudioMode('normal')">Normal</button>
-                    <button type="button" class="settings-mode-btn" data-mode="boost" onclick="setAudioMode('boost')">🔊 Boost</button>
-                    <button type="button" class="settings-mode-btn" data-mode="bass" onclick="setAudioMode('bass')">⚡ Bas</button>
-                    <button type="button" class="settings-mode-btn" data-mode="nightcore" onclick="setAudioMode('nightcore')">🌙 NC</button>
+                    <button type="button" class="settings-mode-btn" data-mode="boost" onclick="setAudioMode('boost')">🔊 Boost (+500%)</button>
+                    <button type="button" class="settings-mode-btn" data-mode="bass" onclick="setAudioMode('bass')">⚡ Bas (+360%)</button>
+                    <button type="button" class="settings-mode-btn" data-mode="nightcore" onclick="setAudioMode('nightcore')">🌙 NC (+250%)</button>
                 </div>
             </div>
             <div class="settings-row settings-choice-row">
@@ -378,7 +378,7 @@
                 var userAgent = navigator.userAgent || '';
                 var isTvBrowser = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(userAgent);
                 var appScript = document.createElement('script');
-                appScript.src = isTvBrowser ? 'app-tv.js?v=20261218-no-filter' : 'app.js?v=20261218-no-filter';
+                appScript.src = isTvBrowser ? 'app-tv.js?v=20261218-boost5' : 'app.js?v=20261218-boost5';
                 document.body.appendChild(appScript);
             }());
         </script>

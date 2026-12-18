@@ -17,7 +17,7 @@ const state = {
   audioMode: localStorage.getItem('spoflix_audio_mode') || 'normal',
   audioQuality: localStorage.getItem('spoflix_audio_quality') || 'medium',
   isBoosted: localStorage.getItem('spoflix_boost') === 'true',
-  boostMultiplier: 4.0,
+  boostMultiplier: 5.0,
   searchQuery: '',
   unplayableYouTubeIds: new Set(),
 };
@@ -180,22 +180,22 @@ function applyAudioModeSettings() {
 
   if (bassFilter && subBassFilter && trebleFilter && audioModeGain) {
     if (mode === 'boost') {
-      subBassFilter.gain.value = 4;
-      bassFilter.gain.value = 4;
-      trebleFilter.gain.value = 3;
-      audioModeGain.gain.value = 1.5;
+      subBassFilter.gain.value = 12;
+      bassFilter.gain.value = 12;
+      trebleFilter.gain.value = 8;
+      audioModeGain.gain.value = 2.5;
       rate = 1.0;
     } else if (mode === 'bass') {
-      subBassFilter.gain.value = 8;   // +8dB derin sub-bass vuruşu
-      bassFilter.gain.value = 14;     // +14dB güçlü bas gövdesi
-      trebleFilter.gain.value = 1;
-      audioModeGain.gain.value = 1.25;
+      subBassFilter.gain.value = 15;   // +15dB derin sub-bass vuruşu
+      bassFilter.gain.value = 20;     // +20dB güçlü bas gövdesi
+      trebleFilter.gain.value = 3;
+      audioModeGain.gain.value = 2.0;
       rate = 1.0;
     } else if (mode === 'nightcore') {
-      subBassFilter.gain.value = -2;
-      bassFilter.gain.value = -1;
-      trebleFilter.gain.value = 4;
-      audioModeGain.gain.value = 1.1;
+      subBassFilter.gain.value = 5;
+      bassFilter.gain.value = 8;
+      trebleFilter.gain.value = 10;
+      audioModeGain.gain.value = 2.0;
       rate = 1.18;
     } else {
       subBassFilter.gain.value = 0;
@@ -215,7 +215,7 @@ function applyAudioModeSettings() {
 function applyVolumeSettings() {
   initAudioEngine();
   const boost = state.isBoosted ? state.boostMultiplier : 1.0;
-  const modeBoost = state.audioMode === 'boost' ? 1.4 : (state.audioMode === 'bass' ? 1.15 : 1.0);
+  const modeBoost = state.audioMode === 'boost' ? 2.0 : (state.audioMode === 'bass' ? 1.8 : (state.audioMode === 'nightcore' ? 1.5 : 1.0));
   const effectiveGain = state.isMuted ? 0 : (state.volume * boost * modeBoost);
 
   // 1. HTML5 Audio (GainNode üzerinden ses yönetimi)
@@ -251,7 +251,7 @@ function toggleBoost() {
   localStorage.setItem('spoflix_boost', String(state.isBoosted));
   applyVolumeSettings();
   if (state.isBoosted) {
-    showToast('Ses Artırma (Boost 🔥) Açıldı! (+%80 Ekstra Güç)');
+    showToast('Ses Artırma (Boost 🔥) Açıldı! (+%400 Ekstra Güç)');
   } else {
     showToast('Standart Ses Düzeyine Geçildi');
   }
@@ -291,9 +291,9 @@ function setAudioMode(mode) {
 
   const modeNames = {
     normal: 'Standart',
-    boost: 'Ses Artırma (Boost 🔥 +%150)',
-    bass: 'Bas Artırma (Bass Boost ⚡ Güçlü Bas)',
-    nightcore: 'Nightcore 🌙'
+    boost: 'Ses Artırma (Boost 🔥 +%500)',
+    bass: 'Bas Artırma (Bass Boost ⚡ +%360)',
+    nightcore: 'Nightcore 🌙 +%250'
   };
   showToast('Ses Modu: ' + (modeNames[mode] || mode));
 }
@@ -2226,7 +2226,7 @@ function updateVolumeUI() {
       badge.textContent = 'MUTE';
       badge.classList.remove('boosted');
     } else if (state.isBoosted) {
-      const modeExtra = state.audioMode === 'boost' ? 1.35 : 1.0;
+      const modeExtra = state.audioMode === 'boost' ? 2.0 : (state.audioMode === 'bass' ? 1.8 : (state.audioMode === 'nightcore' ? 1.5 : 1.0));
       const boostedVal = Math.round(basePct * state.boostMultiplier * modeExtra);
       badge.textContent = `🔥 ${boostedVal}%`;
       badge.classList.add('boosted');

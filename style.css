@@ -4093,3 +4093,19 @@ button:active, .control-btn:active { transform: scale(.94); }
 @media(prefers-reduced-motion:reduce) {
   #headerSearch::before,.search-discovery-loader,.search-discovery-loader * { animation:none!important; transition:none!important; }
 }
+
+
+/* Braccato word-by-word lyrics renderer */
+#lyricsContent braccato-lyrics,
+.braccato-lyrics {
+  display: block;
+  width: 100%;
+  min-height: 180px;
+  color: var(--text-primary);
+  font: inherit;
+  line-height: 1.9;
+}
+@media (prefers-reduced-motion: reduce) {
+  #lyricsContent braccato-lyrics,
+  .braccato-lyrics { scroll-behavior: auto !important; }
+}

@@ -784,23 +784,12 @@ function handleSearch(q) {
 
     const valueOrEmpty = (result) => result.status === 'fulfilled' && Array.isArray(result.value) ? result.value : [];
     const [youtubeTracks, jamendoTracks, deezerTracks, audiusTracks] = responses.map(valueOrEmpty);
-    const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-    const normalizedQuery = normalize(query);
-    const terms = normalizedQuery.split(/\s+/).filter(Boolean);
     const playableYouTubeTracks = youtubeTracks.filter((track) => !state.unplayableYouTubeIds.has(track.youtubeId));
     const candidates = [...playableYouTubeTracks, ...audiusTracks, ...jamendoTracks, ...deezerTracks];
     const seen = new Set();
     const tracks = candidates.filter((track) => {
       if (!track || (!track.isFullSong && !String(track.id || '').startsWith('local_'))) return false;
-      const searchable = normalize(`${track.name || ''} ${track.artist || ''}`);
-      // Gevşek arama: her terimden en az 3 karakterlik bir kısmı içeriyor mu?
-      const matches = terms.filter((term) => {
-        if (term.length < 2) return true; // çok kısa terimleri geç
-        const termPart = term.slice(0, Math.max(3, Math.floor(term.length * 0.7)));
-        return searchable.includes(termPart);
-      });
-      if (matches.length < terms.length && terms.length > 0) return false;
-      const key = `${normalize(track.artist)}|${normalize(track.name)}`;
+      const key = `${track.artist || ''}|${track.name || ''}`;
       if (!track.name || !track.artist || seen.has(key)) return false;
       seen.add(key);
       return true;

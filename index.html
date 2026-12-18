@@ -40,10 +40,6 @@
                     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
                     Beğenilenler <span id="likedCount" style="margin-left:auto;font-size:12px;color:var(--text-sub);">0</span>
                 </button>
-                <button class="nav-item" data-view="upload" onclick="navigateTo('upload')">
-                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
-                    Ortak Klasör & Yükle
-                </button>
             </div>
         </nav>
 
@@ -88,7 +84,6 @@
                         <div id="profileMenu" class="profile-menu" hidden>
                             <strong id="profileName">Misafir</strong>
                             <span id="profileStatus">Hesap açılmadı</span>
-                            <button type="button" onclick="navigateTo('upload'); toggleProfileMenu();">📁 Ortak Klasörüm</button>
                             <button type="button" onclick="openSettings(); toggleProfileMenu();">⚙️ Ayarlar</button>
                             <button id="profileLoginButton" onclick="openLogin()">Giriş yap</button>
                             <button id="profileLogoutButton" onclick="logout()" hidden>Hesaptan çıkış yap</button>
@@ -184,109 +179,6 @@
                     </div>
 
                     <div id="likedSongsList"></div>
-                </div>
-
-                <div id="view-upload" class="view">
-                    <div class="section-header">
-                        <h2 class="section-title">Ortak Klasör & Şarkı Yükle</h2>
-                    </div>
-                    
-                    <!-- Ortak Klasör Seçimi ve Toplu Aktarım Kartı -->
-                    <div class="shared-folder-card">
-                        <div class="shared-folder-content">
-                            <div class="shared-folder-tag">📂 YEREL & ORTAK MÜZİK KLASÖRÜ</div>
-                            <h3 class="shared-folder-title">Klasörden Toplu Müzik Aktar</h3>
-                            <p class="shared-folder-desc">Bilgisayarındaki veya telefonundaki bir klasörü (Windows Ortak Klasör, Müzikler vb.) seçerek içindeki tüm ses dosyalarını tek tıkla listene ekle. İsim ve sanatçı bilgileri otomatik ayrıştırılır.</p>
-                            
-                            <div class="shared-folder-btns">
-                                <button type="button" class="btn-folder-select" onclick="triggerFolderSelect()">
-                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
-                                    📁 Ortak Klasör Seç
-                                </button>
-                                <input type="file" id="folderAudioInput" webkitdirectory directory multiple accept="audio/*" style="display:none;" onchange="handleFolderSelect(this)">
-                                
-                                <button type="button" class="btn-folder-action" onclick="exportSharedFolder()" title="Şarkılarını yedekle veya arkadaşınla paylaş">
-                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
-                                    Paketi Dışa Aktar
-                                </button>
-                                
-                                <button type="button" class="btn-folder-action" onclick="triggerImportSharedFolder()" title="Başka cihazdan gelen paketi içe aktar">
-                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>
-                                    Paketi İçe Aktar
-                                </button>
-                                <input type="file" id="importSharedInput" accept=".json" style="display:none;" onchange="handleImportSharedFolder(this)">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- İlerleme Çubuğu -->
-                    <div id="folderUploadProgress" class="folder-progress" style="display:none;">
-                        <div class="folder-progress-header">
-                            <span id="folderProgressText">Klasör taranıyor...</span>
-                            <span id="folderProgressCount">0%</span>
-                        </div>
-                        <div class="folder-progress-bar">
-                            <div id="folderProgressFill" class="folder-progress-fill" style="width: 0%;"></div>
-                        </div>
-                    </div>
-
-                    <!-- Tek Tek Şarkı Ekleme (Açılır/Kapanır) -->
-                    <div class="upload-accordion-wrapper">
-                        <button type="button" class="upload-accordion-btn" onclick="toggleSingleUploadForm()">
-                            <span>➕ Tek Bir MP3 / Şarkı Ekle (Özel Form)</span>
-                            <span id="uploadToggleIcon">▼</span>
-                        </button>
-                        
-                        <div id="singleUploadContainer" class="upload-container" style="display:none;">
-                            <form id="uploadForm" onsubmit="handleSongUpload(event)">
-                                <div class="form-group">
-                                    <label class="form-label">Şarkı Adı</label>
-                                    <input type="text" id="songTitle" class="form-input" required placeholder="Örn: Benim Şarkım">
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label">Sanatçı</label>
-                                    <input type="text" id="songArtist" class="form-input" required placeholder="Örn: Sanatçı Adı">
-                                </div>
-                                
-                                <div class="form-group">
-                                    <label class="form-label">Ses Dosyası (MP3, WAV, M4A)</label>
-                                    <div class="file-upload-wrapper">
-                                        <div class="file-upload-btn">
-                                            <span id="audioFileName">Seçilmedi</span>
-                                            <span>📁 Dosya Seç</span>
-                                        </div>
-                                        <input type="file" id="songAudioFile" accept="audio/*" required onchange="handleFileSelect(this, 'audioFileName')">
-                                    </div>
-                                </div>
-
-                                <div class="form-group">
-                                    <label class="form-label">Kapak Görseli (Opsiyonel)</label>
-                                    <div class="file-upload-wrapper">
-                                        <div class="file-upload-btn">
-                                            <span id="coverFileName">Seçilmedi</span>
-                                            <span>🖼️ Seç</span>
-                                        </div>
-                                        <input type="file" id="songCoverFile" accept="image/*" onchange="handleFileSelect(this, 'coverFileName')">
-                                    </div>
-                                </div>
-
-                                <button type="submit" class="btn-submit">Sisteme Yükle</button>
-                            </form>
-                        </div>
-                    </div>
-
-                    <div class="section-header" style="margin-top: 32px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
-                        <div>
-                            <h2 class="section-title">Ortak Klasördeki Şarkılar</h2>
-                            <span class="section-see-all" id="mySongsCount">0 şarkı</span>
-                        </div>
-                        <div style="display:flex; gap:8px;">
-                            <button type="button" class="btn-play-all-shared" id="playAllCustomBtn" onclick="playAllCustomSongs()" style="display:none;">
-                                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Tümünü Çal
-                            </button>
-                        </div>
-                    </div>
-                    <div id="mySongsList"></div>
                 </div>
 
             </div>
@@ -486,7 +378,7 @@
                 var userAgent = navigator.userAgent || '';
                 var isTvBrowser = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(userAgent);
                 var appScript = document.createElement('script');
-                appScript.src = isTvBrowser ? 'app-tv.js?v=20261218-boost4' : 'app.js?v=20261218-boost4';
+                appScript.src = isTvBrowser ? 'app-tv.js?v=20261218-noupload' : 'app.js?v=20261218-noupload';
                 document.body.appendChild(appScript);
             }());
         </script>

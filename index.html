@@ -348,6 +348,18 @@
                 </select>
                 <span class="settings-help">Jamendo akış biçimleri: MP3, MP3 VBR, OGG ve FLAC. Çok yüksek ile maksimum kayıpsız FLAC kullanır; YouTube ve diğer kaynaklar kendi kalitesini seçer.</span>
             </div>
+            <div class="settings-row settings-quality-row">
+                <div>
+                    <strong>Şarkı Sözü Kaynağı</strong>
+                    <span>Şarkı sözlerinin hangi servisten alınacağını seç.</span>
+                </div>
+                <select id="settingsLyricsProvider" class="settings-select" onchange="setLyricsProvider(this.value)" aria-label="Şarkı sözü kaynağı">
+                    <option value="betterlyrics">Better Lyrics</option>
+                    <option value="applemusic">Apple Music kataloğu</option>
+                    <option value="lrclib">LRCLIB</option>
+                </select>
+                <span class="settings-help">Apple Music seçeneği katalog eşleştirmesi yapar; senkronize sözler Unison topluluk veritabanından alınır. Better Lyrics önbelleğinde bulunmayan parçalar için servis API anahtarı isteyebilir.</span>
+            </div>
             <div class="settings-row settings-choice-row">
                 <div class="settings-inline-label">
                     <strong>Uyku Zamanlayıcısı</strong>

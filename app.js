@@ -217,6 +217,7 @@ function applyVolumeSettings() {
   const boost = state.isBoosted ? state.boostMultiplier : 1.0;
   // 0–300% gerçek Web Audio gain. Limiter/compressor zincirin sonunda pikleri kontrol eder.
   const maxVolume = state.playbackMode === 'youtube' ? 1 : 3;
+  if (state.playbackMode === 'youtube' && state.volume > 1) state.volume = 1;
   const effectiveGain = state.isMuted ? 0 : Math.min(maxVolume, Math.max(0, state.volume * boost));
 
   // 1. HTML5 Audio (GainNode üzerinden ses yönetimi)
@@ -2261,7 +2262,7 @@ function updateVolumeUI() {
   const basePct = Math.round(state.volume * 100);
 
   if (fill) {
-    fill.style.width = state.isMuted ? '0%' : `${Math.min(100, basePct / 3)}%`;
+    fill.style.width = state.isMuted ? '0%' : `${Math.min(100, basePct / (state.playbackMode === 'youtube' ? 1 : 3))}%`;
   }
 
   if (badge) {

@@ -65,46 +65,6 @@ async function betterLyrics(track, artist, album, duration, videoId) {
   if (primary.response.status === 401) throw Object.assign(new Error('Better Lyrics bu şarkıyı önbelleğinde bulamadı ve yeni sorgu için API anahtarı istiyor. Kugou ve LRCLIB yedeklerinde de sonuç yok.'), { status: 404 });
   throw Object.assign(new Error(message || 'Better Lyrics ve yedek kaynaklarda söz bulunamadı.'), { status: 404 });
 }
-async function appleLyrics(track, artist, album, duration, suppliedId) {
-  let appleId = String(suppliedId || '').trim();
-  if (!/^\d+$/.test(appleId)) {
-    const search = new URL('https://itunes.apple.com/search');
-    search.searchParams.set('term', [track, artist].filter(Boolean).join(' '));
-    search.searchParams.set('entity', 'song');
-    search.searchParams.set('limit', '12');
-    const found = await fetchJson(search);
-    if (!found.response.ok) throw new Error('Apple Music katalog araması şu anda başarısız.');
-    const ranked = (found.data?.results || []).map(item => ({ item, score: scoreMatch(item, track, artist) }))
-      .sort((a, b) => b.score - a.score);
-    const best = ranked[0];
-    if (!best || best.score < 8) throw Object.assign(new Error('Apple Music kataloğunda yeterince iyi eşleşme bulunamadı.'), { status: 404 });
-    appleId = String(best.item.trackId);
-  }
-  const lookup = new URL('https://unison.betterlyrics.org/lyrics');
-  lookup.searchParams.set('apple_music', appleId);
-  if (track) lookup.searchParams.set('song', track);
-  if (artist) lookup.searchParams.set('artist', artist);
-  if (album) lookup.searchParams.set('album', album);
-  if (duration > 0) lookup.searchParams.set('duration', String(duration));
-  let result = await fetchJson(lookup, {}, 12000);
-  if ((!result.response.ok || !result.data?.success || !result.data?.data?.lyrics) && result.response.status === 503) {
-    await new Promise(resolve => setTimeout(resolve, 1200));
-    result = await fetchJson(lookup, {}, 12000);
-  }
-  // If the catalog ID cannot resolve yet, use Unison's exact song/artist matcher.
-  if (!result.response.ok || !result.data?.success || !result.data?.data?.lyrics) {
-    const byName = new URL('https://unison.betterlyrics.org/lyrics');
-    byName.searchParams.set('song', track);
-    byName.searchParams.set('artist', artist);
-    if (album) byName.searchParams.set('album', album);
-    if (duration > 0) byName.searchParams.set('duration', String(duration));
-    result = await fetchJson(byName, {}, 12000);
-  }
-  if (!result.response.ok || !result.data?.success || !result.data?.data?.lyrics) {
-    throw Object.assign(new Error(result.data?.hint || 'Apple Music eşleşmesi için Unison üzerinde söz bulunamadı.'), { status: 404 });
-  }
-  return { ...result.data.data, _source: 'Unison · Apple Music eşleşmesi', appleMusicId: appleId };
-}
 module.exports = async (req, res) => {
   if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
   const provider = String(req.query.provider || 'lrclib').toLowerCase();
@@ -116,10 +76,6 @@ module.exports = async (req, res) => {
   try {
     if (provider === 'betterlyrics') {
       const data = await betterLyrics(track, artist, album, duration, String(req.query.videoId || '').slice(0, 100));
-      return json(res, 200, data);
-    }
-    if (provider === 'applemusic') {
-      const data = await appleLyrics(track, artist, album, duration, req.query.appleMusicId);
       return json(res, 200, data);
     }
     if (provider === 'lrclib') {

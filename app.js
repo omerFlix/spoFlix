@@ -157,14 +157,14 @@ function initAudioEngine() {
     audioAnalyser = audioContext.createAnalyser();
     audioAnalyser.fftSize = 128;
 
-    // Compressor önce ani tepe seslerini kontrol eder; masterGain sonrasında kontrollü yükseltme yapar.
+    // EQ → gerçek gain → compressor/peak kontrolü → analiz → çıkış.
     audioSource.connect(subBassFilter);
     subBassFilter.connect(bassFilter);
     bassFilter.connect(trebleFilter);
     trebleFilter.connect(audioModeGain);
-    audioModeGain.connect(dynamicsCompressor);
-    dynamicsCompressor.connect(masterGain);
-    masterGain.connect(audioAnalyser);
+    audioModeGain.connect(masterGain);
+    masterGain.connect(dynamicsCompressor);
+    dynamicsCompressor.connect(audioAnalyser);
     audioAnalyser.connect(audioContext.destination);
 
     applyAudioModeSettings();

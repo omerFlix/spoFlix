@@ -14,6 +14,7 @@ const state = {
   audiusHost: null, currentGenre: null, isLoadingMore: false, loadedTrackIds: new Set(),
   playToken: 0,
   lyricLines: [], lyricTrackId: null, activeLyricIndex: -1, lyricRequestId: 0, lyricOffsets: {},
+  lyricsProvider: localStorage.getItem('spoflix_lyrics_provider') || 'betterlyrics',
   audioMode: localStorage.getItem('spoflix_audio_mode') || 'normal',
   audioQuality: localStorage.getItem('spoflix_audio_quality') || 'medium',
   isBoosted: localStorage.getItem('spoflix_boost') === 'true',
@@ -1033,50 +1034,132 @@ async function loadLyricsForTrack(track) {
   const requestId = ++state.lyricRequestId;
   const lyricTrackId = track.id;
   title.textContent = track.name;
-  content.innerHTML = '<div class="lyrics-loading">Müzik çalıyor, canlı sözler yükleniyor...</div>';
+  content.innerHTML = '<div class="lyrics-loading">Şarkı sözleri yükleniyor...</div>';
   state.lyricLines = [];
   state.lyricTrackId = lyricTrackId;
   state.activeLyricIndex = -1;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const timeoutId = setTimeout(() => controller.abort(), 12000);
   try {
-    const trackName = track.name
-      .replace(/\s*\|.*$/i, '')
-      .replace(/\s*[-–]\s*(official|music video|audio).*$/i, '')
-      .trim();
-    const artistName = track.artist
-      .replace(/\s*(official|vevo|records|channel).*$/i, '')
-      .trim();
-    const exactUrl = new URL('https://lrclib.net/api/get');
-    exactUrl.searchParams.set('track_name', trackName);
-    exactUrl.searchParams.set('artist_name', artistName);
-    let response = await fetch(exactUrl, { signal: controller.signal });
-    let data = response.ok ? await response.json() : null;
+    const trackName = String(track.name || '').replace(/\s*\|.*$/i, '').replace(/\s*[-–]\s*(official|music video|audio).*$/i, '').trim();
+    const artistName = String(track.artist || '').replace(/\s*(official|vevo|records|channel).*$/i, '').trim();
+    let lyrics = null;
+    let credit = '';
 
-    if (!data) {
-      const searchUrl = new URL('https://lrclib.net/api/search');
-      searchUrl.searchParams.set('q', `${trackName} ${artistName}`);
-      response = await fetch(searchUrl, { signal: controller.signal });
-      const results = response.ok ? await response.json() : [];
-      data = findMatchingLyrics(results, trackName, artistName);
+    if (state.lyricsProvider === 'betterlyrics') {
+      const url = new URL('https://api.betterlyrics.org/getLyrics');
+      url.searchParams.set('s', trackName);
+      url.searchParams.set('a', artistName);
+      url.searchParams.set('al', track.album || '');
+      url.searchParams.set('d', String(Math.max(0, Math.round(Number(track.duration) || 0))));
+      if (track.youtubeId) url.searchParams.set('videoId', track.youtubeId);
+      const response = await fetch(url, { signal: controller.signal });
+      const data = response.ok ? await response.json() : null;
+      lyrics = data?.ttml || data?.lyrics || null;
+      if (!lyrics) throw new Error(response.status === 401 ? 'Better Lyrics bu şarkı için henüz önbelleğe alınmış söz bulamadı.' : 'Better Lyrics eşleşme bulamadı.');
+      state.lyricLines = parseTtmlLyrics(lyrics);
+      if (!state.lyricLines.length) throw new Error('Better Lyrics sözleri okunamadı.');
+    } else if (state.lyricsProvider === 'applemusic') {
+      let appleMusicId = track.appleMusicId || track.apple_music_id || null;
+      if (!appleMusicId) {
+        const search = new URL('https://itunes.apple.com/search');
+        search.searchParams.set('term', `${trackName} ${artistName}`);
+        search.searchParams.set('entity', 'song');
+        search.searchParams.set('limit', '8');
+        const searchResponse = await fetch(search, { signal: controller.signal });
+        const searchData = searchResponse.ok ? await searchResponse.json() : null;
+        const normalize = value => String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+        const wantedTitle = normalize(trackName);
+        const wantedArtist = normalize(artistName);
+        const match = (searchData?.results || []).map(item => {
+          const titleScore = normalize(item.trackName) === wantedTitle ? 5 : (normalize(item.trackName).includes(wantedTitle) || wantedTitle.includes(normalize(item.trackName)) ? 2 : 0);
+          const artistScore = normalize(item.artistName) === wantedArtist ? 4 : (normalize(item.artistName).includes(wantedArtist) || wantedArtist.includes(normalize(item.artistName)) ? 2 : 0);
+          return { item, score: titleScore + artistScore };
+        }).sort((a,b) => b.score - a.score)[0];
+        appleMusicId = match && match.score >= 4 ? match.item.trackId : null;
+      }
+      if (!appleMusicId) throw new Error('Apple Music kataloğunda bu şarkı bulunamadı.');
+      const url = new URL('https://unison.betterlyrics.org/lyrics');
+      url.searchParams.set('apple_music', String(appleMusicId));
+      url.searchParams.set('song', trackName);
+      url.searchParams.set('artist', artistName);
+      if (track.album) url.searchParams.set('album', track.album);
+      const response = await fetch(url, { signal: controller.signal });
+      const result = response.ok ? await response.json() : null;
+      if (!result?.success || !result.data?.lyrics) throw new Error(result?.hint || 'Apple Music eşleşmesi için senkronize söz bulunamadı.');
+      lyrics = result.data.lyrics;
+      if (result.data.format === 'ttml') state.lyricLines = parseTtmlLyrics(lyrics);
+      else if (result.data.format === 'lrc') state.lyricLines = parseSyncedLyrics(lyrics);
+      else state.lyricLines = [];
+      if (result.data.format === 'plain') {
+        content.innerHTML = `<div class="lyrics-plain">${escapeHtml(lyrics).replace(/\n/g, '<br>')}</div>`;
+      } else if (!state.lyricLines.length) {
+        throw new Error('Apple Music kaynağından gelen sözler okunamadı.');
+      }
+      const submitter = result.data.submitter;
+      credit = `<div class="lyrics-note">Lyrics from <a href="https://unison.betterlyrics.org/song/${encodeURIComponent(result.data.videoId || '')}" target="_blank" rel="noopener noreferrer">Unison</a>${submitter?.displayName ? ` · submitted by <a href="https://unison.betterlyrics.org/curator/${encodeURIComponent(submitter.keyId || '')}" target="_blank" rel="noopener noreferrer">${escapeHtml(submitter.displayName)}</a>` : ''}</div>`;
+    } else {
+      const exactUrl = new URL('https://lrclib.net/api/get');
+      exactUrl.searchParams.set('track_name', trackName);
+      exactUrl.searchParams.set('artist_name', artistName);
+      let response = await fetch(exactUrl, { signal: controller.signal });
+      let data = response.ok ? await response.json() : null;
+      if (!data) {
+        const searchUrl = new URL('https://lrclib.net/api/search');
+        searchUrl.searchParams.set('q', `${trackName} ${artistName}`);
+        response = await fetch(searchUrl, { signal: controller.signal });
+        const results = response.ok ? await response.json() : [];
+        data = findMatchingLyrics(results, trackName, artistName);
+      }
+      if (data?.syncedLyrics) state.lyricLines = parseSyncedLyrics(data.syncedLyrics);
+      else if (data?.plainLyrics?.trim()) {
+        content.innerHTML = `<div class="lyrics-plain">${escapeHtml(data.plainLyrics.trim()).replace(/\n/g, '<br>')}</div><div class="lyrics-note">Zaman kodlu söz bulunamadı.</div>`;
+      } else throw new Error('Bu parça için söz bulunamadı.');
     }
 
     if (requestId !== state.lyricRequestId || state.currentTrack?.id !== lyricTrackId) return;
-    if (data?.syncedLyrics) {
-      state.lyricLines = parseSyncedLyrics(data.syncedLyrics);
+    if (state.lyricLines.length) {
       renderLyrics();
       syncLyrics(getPlaybackTime());
-      return;
     }
-
-    const lyrics = data?.plainLyrics?.trim();
-    content.innerHTML = lyrics
-      ? `<div class="lyrics-plain">${escapeHtml(lyrics).replace(/\n/g, '<br>')}</div><div class="lyrics-note">Bu parça için zaman kodlu söz bulunamadı.</div>`
-      : '<div class="lyrics-empty">Bu parça için söz bulunamadı.</div>';
+    if (credit) content.insertAdjacentHTML('beforeend', credit);
   } catch (error) {
-    if (requestId === state.lyricRequestId) content.innerHTML = '<div class="lyrics-empty">Canlı söz bulunamadı; müzik çalmaya devam ediyor.</div>';
+    if (requestId === state.lyricRequestId) {
+      content.innerHTML = `<div class="lyrics-empty">${escapeHtml(error.message || 'Şarkı sözleri yüklenemedi.')}</div>`;
+    }
   } finally {
     clearTimeout(timeoutId);
+  }
+}
+function parseTtmlLyrics(raw) {
+  try {
+    const xml = new DOMParser().parseFromString(raw, 'application/xml');
+    if (xml.querySelector('parsererror')) return [];
+    const toSeconds = value => {
+      if (!value) return null;
+      const v = String(value).trim();
+      if (/^\d+(?:\.\d+)?s$/.test(v)) return parseFloat(v);
+      const parts = v.split(':').map(Number);
+      if (parts.some(Number.isNaN)) return null;
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return null;
+    };
+    const lines = [];
+    xml.querySelectorAll('p').forEach(p => {
+      const text = (p.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text) return;
+      let time = toSeconds(p.getAttribute('begin'));
+      if (time === null) {
+        const timedChild = [...p.querySelectorAll('[begin]')].find(node => toSeconds(node.getAttribute('begin')) !== null);
+        if (timedChild) time = toSeconds(timedChild.getAttribute('begin'));
+      }
+      if (time !== null) lines.push({ time, text });
+    });
+    return lines.sort((a,b) => a.time - b.time);
+  } catch (error) {
+    console.warn('TTML lyrics parse failed:', error);
+    return [];
   }
 }
 function findMatchingLyrics(results, trackName, artistName) {
@@ -1471,6 +1554,17 @@ function closeSettings() {
   const modal = document.getElementById('settingsModal');
   if (modal) modal.hidden = true;
 }
+function setLyricsProvider(provider) {
+  if (!['applemusic', 'betterlyrics', 'lrclib'].includes(provider)) return;
+  state.lyricsProvider = provider;
+  localStorage.setItem('spoflix_lyrics_provider', provider);
+  const label = provider === 'applemusic' ? 'Apple Music' : provider === 'betterlyrics' ? 'Better Lyrics' : 'LRCLIB';
+  showToast(`Şarkı sözü kaynağı: ${label}`);
+  if (state.currentTrack && document.getElementById('lyricsPanel')?.classList.contains('open')) {
+    loadLyricsForTrack(state.currentTrack);
+  }
+}
+
 function syncSettingsUI() {
   const volume = document.getElementById('settingsVolume');
   const value = document.getElementById('settingsVolumeValue');
@@ -1490,6 +1584,8 @@ function syncSettingsUI() {
   }
   const qualitySelect = document.getElementById('settingsAudioQuality');
   if (qualitySelect) qualitySelect.value = state.audioQuality;
+  const lyricsSelect = document.getElementById('settingsLyricsProvider');
+  if (lyricsSelect) lyricsSelect.value = state.lyricsProvider;
   updateSleepTimerStatus();
   updateAudioModeUI();
 }
@@ -1615,6 +1711,7 @@ function resetSettings() {
   setSettingsVolume(80);
   setAudioQuality('medium');
   setSleepTimer(0);
+  setLyricsProvider('betterlyrics');
   state.isMuted = false;
   applyTheme('dark');
   syncSettingsUI();

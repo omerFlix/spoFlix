@@ -81,7 +81,7 @@ function deleteSongFromDB(id) { return new Promise((resolve,reject)=>{const t=db
 // ── Audio Player & Web Audio API Engine ──
 const audio = new Audio();
 audio.crossOrigin = 'anonymous';
-audio.volume = 1.0; // HTMLMediaElement 1.0 tutulur, tüm ses seviyesi ve boost GainNode üzerinden yönetilir
+audio.volume = 1.0; // Ses seviyesi Web Audio GainNode üzerinden yönetilir
 
 let audioContext = null;
 let audioSource = null;

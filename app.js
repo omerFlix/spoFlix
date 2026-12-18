@@ -1566,14 +1566,8 @@ function syncSettingsUI() {
   const muteButton = document.getElementById('settingsMuteButton');
   const volumeLimit = state.playbackMode === 'youtube' ? 100 : 300;
   const basePct = Math.min(volumeLimit, Math.round(state.volume * 100));
-  const totalPct = state.isBoosted ? Math.min(300, Math.round(basePct * state.boostMultiplier)) : basePct;
-
-  if (volume) volume.value = String(totalPct);
-  if (value) {
-    if (state.isMuted) value.textContent = 'Sessiz';
-    else if (state.isBoosted) value.textContent = `${totalPct}% (Boost 🔥)`;
-    else value.textContent = `${totalPct}%`;
-  }
+  if (volume) volume.value = String(basePct);
+  if (value) value.textContent = state.isMuted ? 'Sessiz' : `${basePct}%`;
   if (muteButton) {
     muteButton.textContent = state.isMuted ? 'Açık' : 'Kapalı';
     muteButton.setAttribute('aria-pressed', String(state.isMuted));
@@ -1592,7 +1586,6 @@ function setSettingsVolume(value) {
   state.isMuted = false;
   const maxVolume = state.playbackMode === 'youtube' ? 1 : 3;
   state.volume = Math.max(0, Math.min(maxVolume, num / 100));
-  // Ses slider'ını oynatmak Boost anahtarını kapatmaz.
   applyVolumeSettings();
 }
 

@@ -1134,7 +1134,7 @@ function parseSyncedLyrics(rawLyrics) {
   }).sort((a, b) => a.time - b.time);
 }
 async function loadBraccatoStyles() {
-  const base = 'https://cdn.jsdelivr.net/npm/@braccato/core@1.21.6/dist/styles/';
+  const base = 'https://cdn.jsdelivr.net/npm/@braccato/core@1.21.6/styles/';
   const files = ['variables.css', 'lyrics.css', 'instrumental.css'];
   for (const file of files) {
     const id = 'braccato-style-' + file;
@@ -1181,17 +1181,40 @@ async function renderBraccatoLyrics(rawLyrics, requestId) {
     if (typeof detectParser !== 'function') throw new Error('Braccato parser bulunamadı.');
     const parser = detectParser(rawLyrics);
     if (!parser?.parse) throw new Error('Şarkı sözü formatı desteklenmiyor.');
+
     const element = document.createElement('braccato-lyrics');
     element.className = 'braccato-lyrics';
     element.setAttribute('aria-label', 'Senkronize şarkı sözleri');
+    element.style.display = 'block';
+    element.style.height = '100%';
+    element.style.minHeight = '0';
+    element.style.overflowY = 'auto';
     element.lyrics = parser.parse(rawLyrics, Math.max(0, Number(state.currentTrack?.duration) || 0) * 1000);
-    if (!element.lyrics || !element.lyrics.length) throw new Error('Animasyon için zaman kodlu söz bulunamadı.');
+    if (!element.lyrics?.length) throw new Error('Animasyon için zaman kodlu söz bulunamadı.');
+
+    const seekFromWord = (event) => {
+      const seconds = Number(event.detail?.timeS);
+      if (!Number.isFinite(seconds)) return;
+      seekPlaybackTo(seconds);
+    };
+    const notifyUserScroll = () => element.renderer?.noteUserScroll?.();
+    element.addEventListener('braccato:line-click', seekFromWord);
+    element.addEventListener('scroll', notifyUserScroll, { passive: true });
     content.replaceChildren(element);
+
     cancelAnimationFrame(lyricsAnimationFrame);
+    let lastTime = -1;
     const tick = () => {
       if (!element.isConnected || requestId !== state.lyricRequestId) return;
-      element.currentTime = getPlaybackTime();
-      element.playing = state.isPlaying && (state.playbackMode !== 'audio' || !audio.paused);
+      const currentTime = getPlaybackTime();
+      if (Math.abs(currentTime - lastTime) > 0.015) {
+        element.currentTime = currentTime;
+        lastTime = currentTime;
+      }
+      const isActuallyPlaying = state.playbackMode === 'youtube'
+        ? Boolean(ytPlayer?.getPlayerState && ytPlayer.getPlayerState() === 1)
+        : !audio.paused;
+      element.playing = isActuallyPlaying;
       lyricsAnimationFrame = requestAnimationFrame(tick);
     };
     tick();
@@ -1202,6 +1225,16 @@ async function renderBraccatoLyrics(rawLyrics, requestId) {
     return false;
   }
 }
+function seekPlaybackTo(seconds) {
+  const target = Math.max(0, Number(seconds) || 0);
+  if (state.playbackMode === 'youtube' && ytPlayer?.seekTo) {
+    ytPlayer.seekTo(target, true);
+  } else {
+    audio.currentTime = target;
+  }
+  syncLyrics(target);
+}
+
 function renderLyrics() {
   cancelAnimationFrame(lyricsAnimationFrame);
   const content = document.getElementById('lyricsContent');
@@ -1217,8 +1250,7 @@ function getPlaybackTime() {
 function syncLyrics(currentTime) {
   if (!state.lyricLines.length || state.lyricTrackId !== state.currentTrack?.id) return;
   if (state.playbackMode === 'audio' && audio.paused) return;
-  // Lyrics are intentionally displayed one second ahead of their source timestamps.
-  const lyricTime = currentTime + 1;
+  const lyricTime = currentTime;
   let nextIndex = -1;
   for (let index = 0; index < state.lyricLines.length; index += 1) {
     if (state.lyricLines[index].time <= lyricTime) nextIndex = index;
@@ -1242,10 +1274,7 @@ function syncLyrics(currentTime) {
   });
 }
 function seekToLyric(time) {
-  const playbackTime = Math.max(0, time - 1);
-  if (state.playbackMode === 'youtube' && ytPlayer?.seekTo) ytPlayer.seekTo(playbackTime, true);
-  else audio.currentTime = playbackTime;
-  syncLyrics(playbackTime);
+  seekPlaybackTo(time);
 }
 function updatePlayingStates() {
   document.querySelectorAll('.track-card,.track-list-item').forEach(el=>{el.classList.toggle('playing',state.currentTrack&&String(state.currentTrack.id)===String(el.dataset.trackId));});

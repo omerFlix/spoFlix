@@ -311,10 +311,10 @@
             <h2 id="settingsTitle">Ayarlar</h2>
             <div class="settings-row">
                 <div>
-                    <strong>Ses Seviyesi & Boost</strong>
+                    <strong>Ses Seviyesi (0–300%)</strong>
                     <span id="settingsVolumeValue">80%</span>
                 </div>
-                <input id="settingsVolume" class="settings-range" type="range" min="0" max="250" step="5" value="80" oninput="setSettingsVolume(this.value)">
+                <input id="settingsVolume" class="settings-range" type="range" min="0" max="300" step="5" value="80" oninput="setSettingsVolume(this.value)">
             </div>
             <div class="settings-row settings-choice-row">
                 <div>
@@ -323,9 +323,9 @@
                 </div>
                 <div class="settings-mode-btns">
                     <button type="button" class="settings-mode-btn" data-mode="normal" onclick="setAudioMode('normal')">Normal</button>
-                    <button type="button" class="settings-mode-btn" data-mode="boost" onclick="setAudioMode('boost')">🔊 Boost (en fazla %250)</button>
-                    <button type="button" class="settings-mode-btn" data-mode="bass" onclick="setAudioMode('bass')">⚡ Bas (+360%)</button>
-                    <button type="button" class="settings-mode-btn" data-mode="nightcore" onclick="setAudioMode('nightcore')">🌙 NC (+250%)</button>
+                    <button type="button" class="settings-mode-btn" data-mode="boost" onclick="setAudioMode('boost')">🔊 Boost (dinamik ses)</button>
+                    <button type="button" class="settings-mode-btn" data-mode="bass" onclick="setAudioMode('bass')">⚡ Bas (EQ)</button>
+                    <button type="button" class="settings-mode-btn" data-mode="nightcore" onclick="setAudioMode('nightcore')">🌙 Nightcore</button>
                 </div>
             </div>
             <div class="settings-row settings-choice-row">

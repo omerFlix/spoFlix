@@ -14,7 +14,7 @@ const state = {
   audiusHost: null, currentGenre: null, isLoadingMore: false, loadedTrackIds: new Set(),
   playToken: 0,
   lyricLines: [], lyricTrackId: null, activeLyricIndex: -1, lyricRequestId: 0,
-  lyricsProvider: localStorage.getItem('spoflix_lyrics_provider') || 'betterlyrics',
+  lyricsProvider: ['betterlyrics', 'lrclib'].includes(localStorage.getItem('spoflix_lyrics_provider')) ? localStorage.getItem('spoflix_lyrics_provider') : 'betterlyrics',
   audioMode: localStorage.getItem('spoflix_audio_mode') || 'normal',
   audioQuality: localStorage.getItem('spoflix_audio_quality') || 'medium',
   isBoosted: localStorage.getItem('spoflix_boost') === 'true',
@@ -148,11 +148,11 @@ function initAudioEngine() {
     // Gerçek Tepe Limiter (Peak Limiter):
     // Eşiği -1.5 dB yaparak basların ve boost'un boğulmasını önler; sadece hoparlör distorsiyonunu engeller.
     dynamicsCompressor = audioContext.createDynamicsCompressor();
-    dynamicsCompressor.threshold.value = -10;
-    dynamicsCompressor.knee.value = 8;
+    dynamicsCompressor.threshold.value = -1.5;
+    dynamicsCompressor.knee.value = 18;
     dynamicsCompressor.ratio.value = 8;
     dynamicsCompressor.attack.value = 0.003;
-    dynamicsCompressor.release.value = 0.18;
+    dynamicsCompressor.release.value = 0.15;
 
     audioAnalyser = audioContext.createAnalyser();
     audioAnalyser.fftSize = 128;
@@ -180,22 +180,22 @@ function applyAudioModeSettings() {
 
   if (bassFilter && subBassFilter && trebleFilter && audioModeGain) {
     if (mode === 'boost') {
-      subBassFilter.gain.value = 2;
-      bassFilter.gain.value = 3;
-      trebleFilter.gain.value = 1;
-      audioModeGain.gain.value = 1;
+      subBassFilter.gain.value = 6;
+      bassFilter.gain.value = 4;
+      trebleFilter.gain.value = 2;
+      audioModeGain.gain.value = 2.0;
       rate = 1.0;
     } else if (mode === 'bass') {
-      subBassFilter.gain.value = 4;
-      bassFilter.gain.value = 5;
-      trebleFilter.gain.value = 1;
-      audioModeGain.gain.value = 1;
+      subBassFilter.gain.value = 12;
+      bassFilter.gain.value = 10;
+      trebleFilter.gain.value = 2;
+      audioModeGain.gain.value = 1.8;
       rate = 1.0;
     } else if (mode === 'nightcore') {
       subBassFilter.gain.value = 5;
       bassFilter.gain.value = 8;
       trebleFilter.gain.value = 10;
-      audioModeGain.gain.value = 1;
+      audioModeGain.gain.value = 1.25;
       rate = 1.18;
     } else {
       subBassFilter.gain.value = 0;
@@ -216,7 +216,8 @@ function applyVolumeSettings() {
   initAudioEngine();
   const boost = state.isBoosted ? state.boostMultiplier : 1.0;
   // 0–300% gerçek Web Audio gain. Limiter/compressor zincirin sonunda pikleri kontrol eder.
-  const effectiveGain = state.isMuted ? 0 : Math.min(3, Math.max(0, state.volume * boost));
+  const maxVolume = state.playbackMode === 'youtube' ? 1 : 3;
+  const effectiveGain = state.isMuted ? 0 : Math.min(maxVolume, Math.max(0, state.volume * boost));
 
   // 1. HTML5 Audio (GainNode üzerinden ses yönetimi)
   if (masterGain && audioContext) {
@@ -1517,10 +1518,10 @@ function closeSettings() {
   if (modal) modal.hidden = true;
 }
 function setLyricsProvider(provider) {
-  if (!['applemusic', 'betterlyrics', 'lrclib'].includes(provider)) return;
+  if (!['betterlyrics', 'lrclib'].includes(provider)) return;
   state.lyricsProvider = provider;
   localStorage.setItem('spoflix_lyrics_provider', provider);
-  const label = provider === 'applemusic' ? 'Apple Music' : provider === 'betterlyrics' ? 'Better Lyrics' : 'LRCLIB';
+  const label = provider === 'betterlyrics' ? 'Better Lyrics' : 'LRCLIB';
   showToast(`Şarkı sözü kaynağı: ${label}`);
   if (state.currentTrack && document.getElementById('lyricsPanel')?.classList.contains('open')) {
     loadLyricsForTrack(state.currentTrack);
@@ -1531,7 +1532,8 @@ function syncSettingsUI() {
   const volume = document.getElementById('settingsVolume');
   const value = document.getElementById('settingsVolumeValue');
   const muteButton = document.getElementById('settingsMuteButton');
-  const basePct = Math.min(300, Math.round(state.volume * 100));
+  const volumeLimit = state.playbackMode === 'youtube' ? 100 : 300;
+  const basePct = Math.min(volumeLimit, Math.round(state.volume * 100));
   const totalPct = state.isBoosted ? Math.min(300, Math.round(basePct * state.boostMultiplier)) : basePct;
 
   if (volume) volume.value = String(totalPct);
@@ -1556,7 +1558,8 @@ function setSettingsVolume(value) {
   const num = Number(value);
   initAudioEngine();
   state.isMuted = false;
-  state.volume = Math.max(0, Math.min(3, num / 100));
+  const maxVolume = state.playbackMode === 'youtube' ? 1 : 3;
+  state.volume = Math.max(0, Math.min(maxVolume, num / 100));
   state.isBoosted = false;
   state.boostMultiplier = 1.25;
   applyVolumeSettings();
@@ -2245,7 +2248,7 @@ function updateVolumeFromEvent(e) {
   const ratio = Math.max(0, Math.min(1.0, (cx - rect.left) / rect.width));
   
   initAudioEngine();
-  state.volume = ratio * 3; 
+  state.volume = ratio * (state.playbackMode === 'youtube' ? 1 : 3); 
   state.isMuted = false; 
   applyVolumeSettings();
 }

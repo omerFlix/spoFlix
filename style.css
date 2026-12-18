@@ -4109,3 +4109,25 @@ button:active, .control-btn:active { transform: scale(.94); }
   #lyricsContent braccato-lyrics,
   .braccato-lyrics { scroll-behavior: auto !important; }
 }
+
+
+/* Braccato renderer layout: required alongside its package stylesheets */
+#lyricsContent braccato-lyrics,
+#lyricsContent .braccato-lyrics {
+  display: block;
+  width: 100%;
+  min-height: 180px;
+  max-height: 100%;
+  overflow-y: auto;
+  color: var(--text-primary);
+  font: inherit;
+  line-height: 1.55;
+}
+#lyricsContent .blyrics-container {
+  padding-top: 1.25rem;
+  padding-bottom: 1.25rem;
+}
+#lyricsContent .blyrics--line {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

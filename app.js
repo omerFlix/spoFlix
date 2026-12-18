@@ -18,7 +18,7 @@ const state = {
   audioMode: localStorage.getItem('spoflix_audio_mode') || 'normal',
   audioQuality: localStorage.getItem('spoflix_audio_quality') || 'medium',
   isBoosted: localStorage.getItem('spoflix_boost') === 'true',
-  boostMultiplier: 5.0,
+  boostMultiplier: 10.0,
   searchQuery: '',
   unplayableYouTubeIds: new Set(),
 };
@@ -148,11 +148,11 @@ function initAudioEngine() {
     // Gerçek Tepe Limiter (Peak Limiter):
     // Eşiği -1.5 dB yaparak basların ve boost'un boğulmasını önler; sadece hoparlör distorsiyonunu engeller.
     dynamicsCompressor = audioContext.createDynamicsCompressor();
-    dynamicsCompressor.threshold.value = -1.5;
-    dynamicsCompressor.knee.value = 18;
-    dynamicsCompressor.ratio.value = 8;
-    dynamicsCompressor.attack.value = 0.003;
-    dynamicsCompressor.release.value = 0.15;
+    dynamicsCompressor.threshold.value = -6;
+    dynamicsCompressor.knee.value = 24;
+    dynamicsCompressor.ratio.value = 3.5;
+    dynamicsCompressor.attack.value = 0.006;
+    dynamicsCompressor.release.value = 0.22;
 
     audioAnalyser = audioContext.createAnalyser();
     audioAnalyser.fftSize = 128;
@@ -252,7 +252,7 @@ function toggleBoost() {
   localStorage.setItem('spoflix_boost', String(state.isBoosted));
   applyVolumeSettings();
   if (state.isBoosted) {
-    showToast('Ses Artırma (Boost 🔥) Açıldı! (+%400 Ekstra Güç)');
+    showToast('Ses Boost açıldı! En fazla %1000 — kaynak ve cihaz sınırlarına bağlı.');
   } else {
     showToast('Standart Ses Düzeyine Geçildi');
   }
@@ -1227,8 +1227,11 @@ function syncLyrics(currentTime) {
   if (nextIndex === state.activeLyricIndex) return;
   state.activeLyricIndex = nextIndex;
   document.querySelectorAll('.lyric-line').forEach((line, index) => {
-    line.classList.toggle('active', index === nextIndex);
-    if (index === nextIndex && nextIndex >= 0) line.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const isActive = index === nextIndex;
+    line.classList.toggle('active', isActive);
+    if (isActive && nextIndex >= 0) {
+      line.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    }
   });
 }
 function seekToLyric(time) {
@@ -1570,7 +1573,7 @@ function syncSettingsUI() {
   const value = document.getElementById('settingsVolumeValue');
   const muteButton = document.getElementById('settingsMuteButton');
   const basePct = Math.round(state.volume * 100);
-  const totalPct = state.isBoosted ? Math.round(basePct * state.boostMultiplier) : basePct;
+  const totalPct = state.isBoosted ? Math.min(1000, Math.round(basePct * state.boostMultiplier)) : basePct;
 
   if (volume) volume.value = String(totalPct);
   if (value) {
@@ -1597,7 +1600,7 @@ function setSettingsVolume(value) {
   if (num > 100) {
     state.volume = 1.0;
     state.isBoosted = true;
-    state.boostMultiplier = num / 100;
+    state.boostMultiplier = Math.min(10, num / 100);
   } else {
     state.volume = Math.max(0, num / 100);
     state.isBoosted = false;

@@ -1171,15 +1171,35 @@ function parseSyncedLyrics(rawLyrics) {
     }));
   }).sort((a, b) => a.time - b.time);
 }
+async function loadBraccatoStyles() {
+  const base = 'https://cdn.jsdelivr.net/npm/@braccato/core@1.21.6/styles/';
+  const files = ['variables.css', 'lyrics.css', 'instrumental.css'];
+  for (const file of files) {
+    const id = 'braccato-style-' + file;
+    if (document.getElementById(id)) continue;
+    await new Promise((resolve, reject) => {
+      const link = document.createElement('link');
+      link.id = id;
+      link.rel = 'stylesheet';
+      link.href = base + file;
+      link.onload = resolve;
+      link.onerror = () => {
+        link.remove();
+        reject(new Error('Braccato stil dosyası yüklenemedi: ' + file));
+      };
+      document.head.appendChild(link);
+    });
+  }
+}
 async function loadBraccatoModules() {
   if (!braccatoModulesPromise) {
     braccatoModulesPromise = Promise.all([
-      import('https://esm.sh/@braccato/core/element'),
-      import('https://esm.sh/@braccato/parsers')
-    ]).then(([core, parsers]) => {
+      import('https://esm.sh/@braccato/core@1.21.6/element'),
+      import('https://esm.sh/@braccato/parsers@0.4.3'),
+      loadBraccatoStyles()
+    ]).then(([, parsers]) => {
       if (!customElements.get('braccato-lyrics')) {
-        const register = core.defineBraccatoLyrics || core.register || core.default;
-        if (typeof register === 'function') register();
+        throw new Error('Braccato lyrics bileşeni kaydedilemedi.');
       }
       return { parsers };
     }).catch((error) => {

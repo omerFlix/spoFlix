@@ -4115,3 +4115,18 @@ button:active, .control-btn:active { transform: scale(.94); }
 @media (prefers-reduced-motion: reduce) {
   .lyrics-content > braccato-lyrics { scroll-behavior: auto; }
 }
+
+
+/* Braccato owns the lyric timeline and active-line scrolling. */
+#lyricsContent > braccato-lyrics {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+#lyricsContent > braccato-lyrics .blyrics-container {
+  padding: 1.1rem 0 2rem;
+}

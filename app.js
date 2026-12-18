@@ -13,7 +13,7 @@ const state = {
   playbackMode: 'audio',
   audiusHost: null, currentGenre: null, isLoadingMore: false, loadedTrackIds: new Set(),
   playToken: 0,
-  lyricLines: [], lyricTrackId: null, activeLyricIndex: -1, lyricRequestId: 0, lyricOffsets: {},
+  lyricLines: [], lyricTrackId: null, activeLyricIndex: -1, lyricRequestId: 0,
   lyricsProvider: localStorage.getItem('spoflix_lyrics_provider') || 'betterlyrics',
   audioMode: localStorage.getItem('spoflix_audio_mode') || 'normal',
   audioQuality: localStorage.getItem('spoflix_audio_quality') || 'medium',
@@ -969,7 +969,6 @@ function updatePlayerUI() {
   player?.style.removeProperty('display');
   document.getElementById('playerTrackName').textContent=t.name;
   document.getElementById('playerTrackArtist').textContent=t.artist;
-  updateLyricsSyncLabel();
   const ai=document.getElementById('playerArtImg'); ai.src=t.artworkSmall||t.artwork; ai.onerror=function(){this.src=getDefaultArtwork();};
   document.getElementById('playerArt').classList.toggle('playing',state.isPlaying);
   document.getElementById('iconPlay').style.display=state.isPlaying?'none':'block';
@@ -1212,26 +1211,14 @@ function renderLyrics() {
     `<button class="lyric-line" data-lyric-index="${index}" onclick="seekToLyric(${line.time})">${escapeHtml(line.text)}</button>`
   ).join('');
 }
-function getPlaybackTime() {
-  if (state.playbackMode === 'youtube' && ytPlayer?.getCurrentTime) return ytPlayer.getCurrentTime() || 0;
-  return audio.currentTime || 0;
-}
-function getLyricsOffset(track = state.currentTrack) {
-  if (!track) return 0;
-  if (Object.prototype.hasOwnProperty.call(state.lyricOffsets, track.id)) return state.lyricOffsets[track.id];
-  const name = `${track.artist || ''} ${track.name || ''}`.toLowerCase();
-  if (name.includes('manifest') && name.includes('hileli')) {
-    return name.includes('ajda pekkan') || name.includes('x ajda') ? 8 : -1;
-  }
-  return 0;
-}
 function syncLyrics(currentTime) {
   if (!state.lyricLines.length || state.lyricTrackId !== state.currentTrack?.id) return;
   if (state.playbackMode === 'audio' && audio.paused) return;
-  const offset = getLyricsOffset(state.currentTrack);
+  // Lyrics are intentionally displayed one second ahead of their source timestamps.
+  const lyricTime = currentTime + 1;
   let nextIndex = -1;
   for (let index = 0; index < state.lyricLines.length; index += 1) {
-    if (state.lyricLines[index].time <= currentTime - offset) nextIndex = index;
+    if (state.lyricLines[index].time <= lyricTime) nextIndex = index;
     else break;
   }
   const changed = nextIndex !== state.activeLyricIndex;
@@ -1243,7 +1230,7 @@ function syncLyrics(currentTime) {
     if (isActive && nextIndex >= 0) {
       const start = state.lyricLines[index].time;
       const end = state.lyricLines[index + 1]?.time ?? (start + 4);
-      const progress = Math.max(0, Math.min(1, (currentTime - offset - start) / Math.max(0.25, end - start)));
+      const progress = Math.max(0, Math.min(1, (lyricTime - start) / Math.max(0.25, end - start)));
       line.style.setProperty('--lyric-progress', String(progress));
       if (changed) line.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
     } else {
@@ -1252,25 +1239,10 @@ function syncLyrics(currentTime) {
   });
 }
 function seekToLyric(time) {
-  const offset = getLyricsOffset(state.currentTrack);
-  const playbackTime = time + offset;
+  const playbackTime = Math.max(0, time - 1);
   if (state.playbackMode === 'youtube' && ytPlayer?.seekTo) ytPlayer.seekTo(playbackTime, true);
   else audio.currentTime = playbackTime;
   syncLyrics(playbackTime);
-}
-function adjustLyricsSync(amount) {
-  if (!state.currentTrack) return;
-  const trackId = state.currentTrack.id;
-  state.lyricOffsets[trackId] = Math.max(-60, Math.min(60, getLyricsOffset(state.currentTrack) + amount));
-  localStorage.setItem('spoflix_lyric_offsets', JSON.stringify(state.lyricOffsets));
-  updateLyricsSyncLabel();
-  syncLyrics(getPlaybackTime());
-}
-function updateLyricsSyncLabel() {
-  const label = document.getElementById('lyricsSyncValue');
-  if (!label) return;
-  const offset = getLyricsOffset(state.currentTrack);
-  label.textContent = `${offset >= 0 ? '+' : ''}${offset.toFixed(1)}s`;
 }
 function updatePlayingStates() {
   document.querySelectorAll('.track-card,.track-list-item').forEach(el=>{el.classList.toggle('playing',state.currentTrack&&String(state.currentTrack.id)===String(el.dataset.trackId));});
@@ -1981,7 +1953,7 @@ async function initApp() {
   createHeroParticles();
   initTheme();
   updateAudioModeUI();
-  try { state.lyricOffsets = JSON.parse(localStorage.getItem('spoflix_lyric_offsets') || '{}'); } catch (error) { state.lyricOffsets = {}; }
+  localStorage.removeItem('spoflix_lyric_offsets');
   updateAccountUI();
   try { await initDatabase(); await loadMySongsFromDB(); } catch(e) { console.error('DB init failed:',e); }
   const grid = document.getElementById('turkeyTrendGrid');

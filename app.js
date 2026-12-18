@@ -765,6 +765,8 @@ function handleSearch(q) {
   state.searchQuery = query;
   state.currentPlaylistTracks = [];
 
+  document.body.classList.toggle('search-typing', query.length > 0);
+  results.classList.remove('search-loading');
   if (query.length < 2) {
     results.innerHTML = '<div class="section-header"><h2 class="section-title">Popüler Aramalar</h2></div><div class="genre-grid" id="searchGenreGrid"></div>';
     populateSearchGenres();
@@ -773,7 +775,8 @@ function handleSearch(q) {
 
   state.searchTimeout = setTimeout(async () => {
     if (state.searchQuery !== query) return;
-    results.innerHTML = '<div class="loading-spinner" role="status" aria-label="Şarkılar aranıyor"><div class="spinner"></div></div>';
+    results.classList.add('search-loading');
+    results.innerHTML = '<div class="search-discovery-loader" role="status" aria-label="Şarkılar aranıyor"><div class="search-loader-orbit"><span></span><span></span><span></span><i></i></div><div class="search-loader-copy"><strong>Sesin izini sürüyoruz</strong><span>Şarkılar taranıyor, sonuçlar hazırlanıyor</span><div class="search-loader-equalizer"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>';
 
     const responses = await Promise.allSettled([
       searchYouTube(query, 15),
@@ -782,6 +785,7 @@ function handleSearch(q) {
       searchAudius(query, 20)
     ]);
     if (state.searchQuery !== query) return;
+    results.classList.remove('search-loading');
 
     const valueOrEmpty = (result) => result.status === 'fulfilled' && Array.isArray(result.value) ? result.value : [];
     const [youtubeTracks, jamendoTracks, deezerTracks, audiusTracks] = responses.map(valueOrEmpty);
@@ -814,6 +818,7 @@ function renderSearchResults() {
   const tracks = state.currentPlaylistTracks || [];
 
   if (!tracks.length) {
+    results.classList.remove('search-loading');
     results.innerHTML = `
       <div class="empty-state">
         <div class="empty-state-icon">🎧</div>
@@ -1210,6 +1215,10 @@ function renderLyrics() {
   content.innerHTML = state.lyricLines.map((line, index) =>
     `<button class="lyric-line" data-lyric-index="${index}" onclick="seekToLyric(${line.time})">${escapeHtml(line.text)}</button>`
   ).join('');
+}
+function getPlaybackTime() {
+  if (state.playbackMode === 'youtube' && ytPlayer?.getCurrentTime) return Number(ytPlayer.getCurrentTime()) || 0;
+  return Number(audio.currentTime) || 0;
 }
 function syncLyrics(currentTime) {
   if (!state.lyricLines.length || state.lyricTrackId !== state.currentTrack?.id) return;

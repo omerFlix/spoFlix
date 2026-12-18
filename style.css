@@ -3777,3 +3777,95 @@ body.tv-mode .toast.tv-playback-error {
     display: none;
   }
 }
+
+
+/* SpoFlix motion refresh: synced lyrics + subtle interface movement */
+.lyrics-panel {
+  background: linear-gradient(155deg, rgba(28, 25, 39, 0.98), rgba(13, 13, 19, 0.98));
+  border-color: rgba(var(--accent-rgb), 0.22);
+  box-shadow: 0 22px 60px rgba(0,0,0,.52), 0 0 28px rgba(var(--accent-rgb),.10);
+  transform-origin: bottom right;
+}
+.lyrics-panel.open {
+  animation: lyricsPanelIn .32s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes lyricsPanelIn {
+  from { opacity: 0; transform: translate3d(0, 14px, 0) scale(.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.lyrics-panel-header {
+  background: linear-gradient(90deg, rgba(var(--accent-rgb),.12), transparent 75%);
+}
+.lyrics-content {
+  padding: 16px 12px;
+  perspective: 700px;
+}
+.lyric-line {
+  position: relative;
+  margin: 3px 0;
+  padding: 10px 13px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.65;
+  letter-spacing: .01em;
+  transform-origin: left center;
+  will-change: transform, opacity;
+}
+.lyric-line.active {
+  border-color: rgba(var(--accent-rgb), .22);
+  background: linear-gradient(100deg, rgba(var(--accent-rgb), .2), rgba(var(--accent-rgb), .045));
+  transform: translateX(5px) scale(1.025);
+  text-shadow: 0 0 18px var(--accent-glow);
+  animation: lyricFocus .42s cubic-bezier(.2,.8,.2,1) both;
+}
+.lyric-line.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 18%;
+  bottom: 18%;
+  width: 3px;
+  border-radius: 4px;
+  background: var(--accent-primary);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+@keyframes lyricFocus {
+  0% { opacity: .72; transform: translateX(0) scale(.985); filter: blur(1px); }
+  100% { opacity: 1; transform: translateX(5px) scale(1.025); filter: blur(0); }
+}
+.lyrics-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lyrics-loading::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  border: 2px solid rgba(var(--accent-rgb), .25);
+  border-top-color: var(--accent-primary);
+  border-radius: 50%;
+  animation: lyricSpinner .7s linear infinite;
+}
+@keyframes lyricSpinner { to { transform: rotate(360deg); } }
+
+/* Gentle entrance for content cards; keep the page responsive and uncluttered. */
+.track-card, .playlist-card, .album-card, .artist-card {
+  animation: spoflixCardIn .45s ease both;
+}
+.track-card:hover, .playlist-card:hover, .album-card:hover, .artist-card:hover {
+  transform: translateY(-3px);
+}
+@keyframes spoflixCardIn {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyrics-panel.open, .lyric-line.active, .lyrics-loading::before,
+  .track-card, .playlist-card, .album-card, .artist-card {
+    animation: none !important;
+    transition: none !important;
+  }
+}

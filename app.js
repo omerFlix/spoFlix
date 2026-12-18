@@ -17,7 +17,7 @@ const state = {
   audioMode: localStorage.getItem('spoflix_audio_mode') || 'normal',
   audioQuality: localStorage.getItem('spoflix_audio_quality') || 'medium',
   isBoosted: localStorage.getItem('spoflix_boost') === 'true',
-  boostMultiplier: 2.5,
+  boostMultiplier: 4.0,
   searchQuery: '',
   unplayableYouTubeIds: new Set(),
 };

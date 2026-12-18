@@ -18,7 +18,7 @@ const state = {
   audioMode: localStorage.getItem('spoflix_audio_mode') || 'normal',
   audioQuality: localStorage.getItem('spoflix_audio_quality') || 'medium',
   isBoosted: localStorage.getItem('spoflix_boost') === 'true',
-  boostMultiplier: 10.0,
+  boostMultiplier: 2.0,
   searchQuery: '',
   unplayableYouTubeIds: new Set(),
 };
@@ -148,24 +148,23 @@ function initAudioEngine() {
     // Gerçek Tepe Limiter (Peak Limiter):
     // Eşiği -1.5 dB yaparak basların ve boost'un boğulmasını önler; sadece hoparlör distorsiyonunu engeller.
     dynamicsCompressor = audioContext.createDynamicsCompressor();
-    dynamicsCompressor.threshold.value = -6;
-    dynamicsCompressor.knee.value = 24;
-    dynamicsCompressor.ratio.value = 3.5;
-    dynamicsCompressor.attack.value = 0.006;
-    dynamicsCompressor.release.value = 0.22;
+    dynamicsCompressor.threshold.value = -10;
+    dynamicsCompressor.knee.value = 8;
+    dynamicsCompressor.ratio.value = 8;
+    dynamicsCompressor.attack.value = 0.003;
+    dynamicsCompressor.release.value = 0.18;
 
     audioAnalyser = audioContext.createAnalyser();
     audioAnalyser.fftSize = 128;
 
-    // Bağlantı Grafiği:
-    // audioSource -> subBassFilter -> bassFilter -> trebleFilter -> audioModeGain -> masterGain -> compressor -> audioAnalyser -> destination
+    // Compressor önce ani tepe seslerini kontrol eder; masterGain sonrasında kontrollü yükseltme yapar.
     audioSource.connect(subBassFilter);
     subBassFilter.connect(bassFilter);
     bassFilter.connect(trebleFilter);
     trebleFilter.connect(audioModeGain);
-    audioModeGain.connect(masterGain);
-    masterGain.connect(dynamicsCompressor);
-    dynamicsCompressor.connect(audioAnalyser);
+    audioModeGain.connect(dynamicsCompressor);
+    dynamicsCompressor.connect(masterGain);
+    masterGain.connect(audioAnalyser);
     audioAnalyser.connect(audioContext.destination);
 
     applyAudioModeSettings();
@@ -181,22 +180,22 @@ function applyAudioModeSettings() {
 
   if (bassFilter && subBassFilter && trebleFilter && audioModeGain) {
     if (mode === 'boost') {
-      subBassFilter.gain.value = 12;
-      bassFilter.gain.value = 12;
-      trebleFilter.gain.value = 8;
-      audioModeGain.gain.value = 2.5;
+      subBassFilter.gain.value = 2;
+      bassFilter.gain.value = 3;
+      trebleFilter.gain.value = 1;
+      audioModeGain.gain.value = 1;
       rate = 1.0;
     } else if (mode === 'bass') {
-      subBassFilter.gain.value = 15;   // +15dB derin sub-bass vuruşu
-      bassFilter.gain.value = 20;     // +20dB güçlü bas gövdesi
-      trebleFilter.gain.value = 3;
-      audioModeGain.gain.value = 2.0;
+      subBassFilter.gain.value = 4;
+      bassFilter.gain.value = 5;
+      trebleFilter.gain.value = 1;
+      audioModeGain.gain.value = 1;
       rate = 1.0;
     } else if (mode === 'nightcore') {
       subBassFilter.gain.value = 5;
       bassFilter.gain.value = 8;
       trebleFilter.gain.value = 10;
-      audioModeGain.gain.value = 2.0;
+      audioModeGain.gain.value = 1;
       rate = 1.18;
     } else {
       subBassFilter.gain.value = 0;
@@ -215,9 +214,8 @@ function applyAudioModeSettings() {
 
 function applyVolumeSettings() {
   initAudioEngine();
-  const boost = state.isBoosted ? state.boostMultiplier : 1.0;
-  const modeBoost = state.audioMode === 'boost' ? 2.0 : (state.audioMode === 'bass' ? 1.8 : (state.audioMode === 'nightcore' ? 1.5 : 1.0));
-  const effectiveGain = state.isMuted ? 0 : (state.volume * boost * modeBoost);
+  const boost = state.isBoosted ? Math.min(2.5, Math.max(1, state.boostMultiplier)) : 1.0;
+  const effectiveGain = state.isMuted ? 0 : (state.volume * boost);
 
   // 1. HTML5 Audio (GainNode üzerinden ses yönetimi)
   if (masterGain && audioContext) {
@@ -252,7 +250,9 @@ function toggleBoost() {
   localStorage.setItem('spoflix_boost', String(state.isBoosted));
   applyVolumeSettings();
   if (state.isBoosted) {
-    showToast('Ses Boost açıldı! En fazla %1000 — kaynak ve cihaz sınırlarına bağlı.');
+    showToast(state.playbackMode === 'youtube'
+      ? 'YouTube oynatımında platform ses sınırı nedeniyle Boost uygulanamaz.'
+      : 'Ses Boost açıldı. Güvenli yükseltme sınırı %200.');
   } else {
     showToast('Standart Ses Düzeyine Geçildi');
   }
@@ -292,9 +292,9 @@ function setAudioMode(mode) {
 
   const modeNames = {
     normal: 'Standart',
-    boost: 'Ses Artırma (Boost 🔥 +%500)',
-    bass: 'Bas Artırma (Bass Boost ⚡ +%360)',
-    nightcore: 'Nightcore 🌙 +%250'
+    boost: 'Ses Artırma (Boost 🔥)',
+    bass: 'Bas Artırma (Bass Boost)',
+    nightcore: 'Nightcore 🌙'
   };
   showToast('Ses Modu: ' + (modeNames[mode] || mode));
 }
@@ -1234,13 +1234,20 @@ function syncLyrics(currentTime) {
     if (state.lyricLines[index].time <= currentTime - offset) nextIndex = index;
     else break;
   }
-  if (nextIndex === state.activeLyricIndex) return;
-  state.activeLyricIndex = nextIndex;
-  document.querySelectorAll('.lyric-line').forEach((line, index) => {
+  const changed = nextIndex !== state.activeLyricIndex;
+  if (changed) state.activeLyricIndex = nextIndex;
+  const lines = document.querySelectorAll('.lyric-line');
+  lines.forEach((line, index) => {
     const isActive = index === nextIndex;
     line.classList.toggle('active', isActive);
     if (isActive && nextIndex >= 0) {
-      line.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      const start = state.lyricLines[index].time;
+      const end = state.lyricLines[index + 1]?.time ?? (start + 4);
+      const progress = Math.max(0, Math.min(1, (currentTime - offset - start) / Math.max(0.25, end - start)));
+      line.style.setProperty('--lyric-progress', String(progress));
+      if (changed) line.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    } else {
+      line.style.removeProperty('--lyric-progress');
     }
   });
 }
@@ -1583,7 +1590,7 @@ function syncSettingsUI() {
   const value = document.getElementById('settingsVolumeValue');
   const muteButton = document.getElementById('settingsMuteButton');
   const basePct = Math.round(state.volume * 100);
-  const totalPct = state.isBoosted ? Math.min(1000, Math.round(basePct * state.boostMultiplier)) : basePct;
+  const totalPct = state.isBoosted ? Math.min(250, Math.round(basePct * state.boostMultiplier)) : basePct;
 
   if (volume) volume.value = String(totalPct);
   if (value) {
@@ -1610,11 +1617,11 @@ function setSettingsVolume(value) {
   if (num > 100) {
     state.volume = 1.0;
     state.isBoosted = true;
-    state.boostMultiplier = Math.min(10, num / 100);
+    state.boostMultiplier = Math.min(2.5, num / 100);
   } else {
     state.volume = Math.max(0, num / 100);
     state.isBoosted = false;
-    state.boostMultiplier = 1.8;
+    state.boostMultiplier = 2.0;
   }
   applyVolumeSettings();
 }
@@ -2336,8 +2343,7 @@ function updateVolumeUI() {
       badge.textContent = 'MUTE';
       badge.classList.remove('boosted');
     } else if (state.isBoosted) {
-      const modeExtra = state.audioMode === 'boost' ? 2.0 : (state.audioMode === 'bass' ? 1.8 : (state.audioMode === 'nightcore' ? 1.5 : 1.0));
-      const boostedVal = Math.round(basePct * state.boostMultiplier * modeExtra);
+      const boostedVal = Math.round(basePct * Math.min(2.5, state.boostMultiplier));
       badge.textContent = `🔥 ${boostedVal}%`;
       badge.classList.add('boosted');
     } else {

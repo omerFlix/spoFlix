@@ -18,7 +18,7 @@ const state = {
   audioMode: localStorage.getItem('spoflix_audio_mode') || 'normal',
   audioQuality: localStorage.getItem('spoflix_audio_quality') || 'medium',
   isBoosted: localStorage.getItem('spoflix_boost') === 'true',
-  boostMultiplier: 2.0,
+  boostMultiplier: 1.25,
   searchQuery: '',
   unplayableYouTubeIds: new Set(),
 };
@@ -214,8 +214,9 @@ function applyAudioModeSettings() {
 
 function applyVolumeSettings() {
   initAudioEngine();
-  const boost = state.isBoosted ? Math.min(2.5, Math.max(1, state.boostMultiplier)) : 1.0;
-  const effectiveGain = state.isMuted ? 0 : (state.volume * boost);
+  const boost = state.isBoosted ? state.boostMultiplier : 1.0;
+  // 0–300% gerçek Web Audio gain. Limiter/compressor zincirin sonunda pikleri kontrol eder.
+  const effectiveGain = state.isMuted ? 0 : Math.min(3, Math.max(0, state.volume * boost));
 
   // 1. HTML5 Audio (GainNode üzerinden ses yönetimi)
   if (masterGain && audioContext) {
@@ -252,7 +253,7 @@ function toggleBoost() {
   if (state.isBoosted) {
     showToast(state.playbackMode === 'youtube'
       ? 'YouTube oynatımında platform ses sınırı nedeniyle Boost uygulanamaz.'
-      : 'Ses Boost açıldı. Güvenli yükseltme sınırı %200.');
+      : 'Boost açıldı. Ses seviyesi 300% sınırını aşmaz.');
   } else {
     showToast('Standart Ses Düzeyine Geçildi');
   }
@@ -1530,8 +1531,8 @@ function syncSettingsUI() {
   const volume = document.getElementById('settingsVolume');
   const value = document.getElementById('settingsVolumeValue');
   const muteButton = document.getElementById('settingsMuteButton');
-  const basePct = Math.round(state.volume * 100);
-  const totalPct = state.isBoosted ? Math.min(250, Math.round(basePct * state.boostMultiplier)) : basePct;
+  const basePct = Math.min(300, Math.round(state.volume * 100));
+  const totalPct = state.isBoosted ? Math.min(300, Math.round(basePct * state.boostMultiplier)) : basePct;
 
   if (volume) volume.value = String(totalPct);
   if (value) {
@@ -1555,15 +1556,9 @@ function setSettingsVolume(value) {
   const num = Number(value);
   initAudioEngine();
   state.isMuted = false;
-  if (num > 100) {
-    state.volume = 1.0;
-    state.isBoosted = true;
-    state.boostMultiplier = Math.min(2.5, num / 100);
-  } else {
-    state.volume = Math.max(0, num / 100);
-    state.isBoosted = false;
-    state.boostMultiplier = 2.0;
-  }
+  state.volume = Math.max(0, Math.min(3, num / 100));
+  state.isBoosted = false;
+  state.boostMultiplier = 1.25;
   applyVolumeSettings();
 }
 
@@ -2250,7 +2245,7 @@ function updateVolumeFromEvent(e) {
   const ratio = Math.max(0, Math.min(1.0, (cx - rect.left) / rect.width));
   
   initAudioEngine();
-  state.volume = ratio; 
+  state.volume = ratio * 3; 
   state.isMuted = false; 
   applyVolumeSettings();
 }
@@ -2276,7 +2271,7 @@ function updateVolumeUI() {
   const basePct = Math.round(state.volume * 100);
 
   if (fill) {
-    fill.style.width = state.isMuted ? '0%' : `${basePct}%`;
+    fill.style.width = state.isMuted ? '0%' : `${Math.min(100, basePct / 3)}%`;
   }
 
   if (badge) {
@@ -2284,7 +2279,7 @@ function updateVolumeUI() {
       badge.textContent = 'MUTE';
       badge.classList.remove('boosted');
     } else if (state.isBoosted) {
-      const boostedVal = Math.round(basePct * Math.min(2.5, state.boostMultiplier));
+      const boostedVal = Math.min(300, Math.round(basePct * state.boostMultiplier));
       badge.textContent = `🔥 ${boostedVal}%`;
       badge.classList.add('boosted');
     } else {

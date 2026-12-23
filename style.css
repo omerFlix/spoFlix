@@ -4130,3 +4130,55 @@ button:active, .control-btn:active { transform: scale(.94); }
 #lyricsContent > braccato-lyrics .blyrics-container {
   padding: 1.1rem 0 2rem;
 }
+
+
+/* Samsung UE50MU7000 / Tizen 3 browser compatibility */
+body.tv-mode {
+  min-width: 960px;
+  overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+body.tv-mode .app-container {
+  min-height: 100vh;
+  height: 100vh;
+  grid-template-columns: 260px minmax(0, 1fr);
+}
+body.tv-mode .main-wrapper,
+body.tv-mode .main-content {
+  min-width: 0;
+  min-height: 0;
+}
+body.tv-mode .main-content {
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 150px;
+}
+body.tv-mode .sidebar {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+body.tv-mode button,
+body.tv-mode a,
+body.tv-mode [data-tv-focusable="true"] {
+  -webkit-tap-highlight-color: transparent;
+}
+body.tv-mode :focus {
+  outline: 3px solid var(--accent-primary);
+  outline-offset: 3px;
+}
+body.tv-mode .track-card,
+body.tv-mode .track-list-item,
+body.tv-mode .genre-card,
+body.tv-mode .yt-trend-card,
+body.tv-mode .playlist-card,
+body.tv-mode .album-card,
+body.tv-mode .artist-card {
+  scroll-margin: 30px;
+}
+@media (min-width: 3000px) {
+  body.tv-mode .main-content { padding-left: 56px; padding-right: 56px; }
+  body.tv-mode .yt-trend-cards { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 26px; }
+  body.tv-mode .hero-title { font-size: 64px; }
+  body.tv-mode .section-title { font-size: 32px; }
+}

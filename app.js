@@ -13,11 +13,11 @@ const state = {
   playbackMode: 'audio',
   audiusHost: null, currentGenre: null, isLoadingMore: false, loadedTrackIds: new Set(),
   playToken: 0,
-  lyricLines: [], lyricTrackId: null, activeLyricIndex: -1, lyricRequestId: 0, lyricOffsets: {},
-  audioMode: localStorage.getItem('spoflix_audio_mode') || 'normal',
+  lyricLines: [], lyricTrackId: null, activeLyricIndex: -1, lyricRequestId: 0,
+  rawLyricsForAnimation: '',
+  lyricsProvider: ['betterlyrics', 'spicy', 'lrclib'].includes(localStorage.getItem('spoflix_lyrics_provider')) ? localStorage.getItem('spoflix_lyrics_provider') : 'betterlyrics',
+  audioMode: ['normal', 'bass', 'nightcore'].includes(localStorage.getItem('spoflix_audio_mode')) ? localStorage.getItem('spoflix_audio_mode') : 'normal',
   audioQuality: localStorage.getItem('spoflix_audio_quality') || 'medium',
-  isBoosted: localStorage.getItem('spoflix_boost') === 'true',
-  boostMultiplier: 5.0,
   searchQuery: '',
   unplayableYouTubeIds: new Set(),
 };
@@ -81,7 +81,7 @@ function deleteSongFromDB(id) { return new Promise((resolve,reject)=>{const t=db
 // ── Audio Player & Web Audio API Engine ──
 const audio = new Audio();
 audio.crossOrigin = 'anonymous';
-audio.volume = 1.0; // HTMLMediaElement 1.0 tutulur, tüm ses seviyesi ve boost GainNode üzerinden yönetilir
+audio.volume = 1.0; // Ses seviyesi Web Audio GainNode üzerinden yönetilir
 
 let audioContext = null;
 let audioSource = null;
@@ -90,9 +90,10 @@ let bassFilter = null;
 let trebleFilter = null;
 let audioModeGain = null;
 let masterGain = null;
-let dynamicsCompressor = null;
 let audioAnalyser = null;
 let audioMotionFrame = null;
+let lyricsAnimationFrame = 0;
+let braccatoModulesPromise = null;
 
 // iOS Safari / WebKit Arka Plan Ses Desteği
 if ('audioSession' in navigator) {
@@ -144,27 +145,16 @@ function initAudioEngine() {
     masterGain = audioContext.createGain();
     masterGain.gain.value = 1.0;
 
-    // Gerçek Tepe Limiter (Peak Limiter):
-    // Eşiği -1.5 dB yaparak basların ve boost'un boğulmasını önler; sadece hoparlör distorsiyonunu engeller.
-    dynamicsCompressor = audioContext.createDynamicsCompressor();
-    dynamicsCompressor.threshold.value = -1.5;
-    dynamicsCompressor.knee.value = 18;
-    dynamicsCompressor.ratio.value = 8;
-    dynamicsCompressor.attack.value = 0.003;
-    dynamicsCompressor.release.value = 0.15;
-
     audioAnalyser = audioContext.createAnalyser();
-    audioAnalyser.fftSize = 128;
+    audioAnalyser.fftSize = 256;
 
-    // Bağlantı Grafiği:
-    // audioSource -> subBassFilter -> bassFilter -> trebleFilter -> audioModeGain -> masterGain -> compressor -> audioAnalyser -> destination
+    // Kaynak → EQ → gerçek çıkış gain'i → analiz → hoparlör.
     audioSource.connect(subBassFilter);
     subBassFilter.connect(bassFilter);
     bassFilter.connect(trebleFilter);
     trebleFilter.connect(audioModeGain);
     audioModeGain.connect(masterGain);
-    masterGain.connect(dynamicsCompressor);
-    dynamicsCompressor.connect(audioAnalyser);
+    masterGain.connect(audioAnalyser);
     audioAnalyser.connect(audioContext.destination);
 
     applyAudioModeSettings();
@@ -179,23 +169,17 @@ function applyAudioModeSettings() {
   let rate = 1.0;
 
   if (bassFilter && subBassFilter && trebleFilter && audioModeGain) {
-    if (mode === 'boost') {
-      subBassFilter.gain.value = 12;
-      bassFilter.gain.value = 12;
-      trebleFilter.gain.value = 8;
-      audioModeGain.gain.value = 2.5;
-      rate = 1.0;
-    } else if (mode === 'bass') {
-      subBassFilter.gain.value = 15;   // +15dB derin sub-bass vuruşu
-      bassFilter.gain.value = 20;     // +20dB güçlü bas gövdesi
-      trebleFilter.gain.value = 3;
-      audioModeGain.gain.value = 2.0;
+    if (mode === 'bass') {
+      subBassFilter.gain.value = 7;
+      bassFilter.gain.value = 8;
+      trebleFilter.gain.value = 0;
+      audioModeGain.gain.value = 1.0;
       rate = 1.0;
     } else if (mode === 'nightcore') {
       subBassFilter.gain.value = 5;
       bassFilter.gain.value = 8;
       trebleFilter.gain.value = 10;
-      audioModeGain.gain.value = 2.0;
+      audioModeGain.gain.value = 1.25;
       rate = 1.18;
     } else {
       subBassFilter.gain.value = 0;
@@ -214,47 +198,31 @@ function applyAudioModeSettings() {
 
 function applyVolumeSettings() {
   initAudioEngine();
-  const boost = state.isBoosted ? state.boostMultiplier : 1.0;
-  const modeBoost = state.audioMode === 'boost' ? 2.0 : (state.audioMode === 'bass' ? 1.8 : (state.audioMode === 'nightcore' ? 1.5 : 1.0));
-  const effectiveGain = state.isMuted ? 0 : (state.volume * boost * modeBoost);
+  const isYouTube = state.playbackMode === 'youtube';
+  const maxVolume = isYouTube ? 1 : 3;
+  if (isYouTube && state.volume > 1) state.volume = 1;
+  const effectiveGain = state.isMuted ? 0 : Math.min(maxVolume, Math.max(0, state.volume));
 
-  // 1. HTML5 Audio (GainNode üzerinden ses yönetimi)
-  if (masterGain && audioContext) {
+  // HTML5 kaynaklarında GainNode gerçek çıkış seviyesini uygular; YouTube iframe'i bu zincire bağlanamaz.
+  if (!isYouTube && masterGain && audioContext) {
     try {
-      if (audioContext.state === 'suspended') {
-        audioContext.resume().catch(() => {});
-      }
-      masterGain.gain.setTargetAtTime(effectiveGain, audioContext.currentTime, 0.015);
-      audio.volume = 1.0;
-    } catch (e) {
-      audio.volume = Math.min(1.0, state.volume);
+      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+      masterGain.gain.setTargetAtTime(effectiveGain, audioContext.currentTime, 0.025);
+      audio.volume = 1;
+    } catch (error) {
+      console.warn('Web Audio gain uygulanamadı:', error);
+      audio.volume = Math.min(1, state.volume);
     }
-  } else {
-    audio.volume = Math.min(1.0, state.volume);
+  } else if (!isYouTube) {
+    audio.volume = Math.min(1, state.volume);
   }
 
-  // 2. YouTube Iframe API temel ses düzeyi
-  if (ytPlayerReady && ytPlayer && ytPlayer.setVolume) {
-    const ytVol = state.isMuted ? 0 : Math.min(100, Math.round(state.volume * 100));
-    ytPlayer.setVolume(ytVol);
+  // YouTube IFrame API yalnızca 0–100 kabul eder; iframe sesine Web Audio EQ uygulanamaz.
+  if (ytPlayerReady && ytPlayer?.setVolume) {
+    ytPlayer.setVolume(state.isMuted ? 0 : Math.min(100, Math.round(state.volume * 100)));
   }
-
-  // Masaüstü uygulamasında ses ayarlarını yalnızca sınırlandırılmış preload köprüsüne ilet.
-  window.spoflixAudio?.setVolumeBoost({ multiplier: effectiveGain, mode: state.audioMode });
 
   updateVolumeUI();
-}
-
-function toggleBoost() {
-  initAudioEngine();
-  state.isBoosted = !state.isBoosted;
-  localStorage.setItem('spoflix_boost', String(state.isBoosted));
-  applyVolumeSettings();
-  if (state.isBoosted) {
-    showToast('Ses Artırma (Boost 🔥) Açıldı! (+%400 Ekstra Güç)');
-  } else {
-    showToast('Standart Ses Düzeyine Geçildi');
-  }
 }
 
 function toggleAudioModes() {
@@ -279,7 +247,7 @@ function updateAudioModeUI() {
 }
 
 function setAudioMode(mode) {
-  const allowedModes = ['normal', 'boost', 'bass', 'nightcore'];
+  const allowedModes = ['normal', 'bass', 'nightcore'];
   if (!allowedModes.includes(mode)) return;
   initAudioEngine();
   state.audioMode = mode;
@@ -291,9 +259,8 @@ function setAudioMode(mode) {
 
   const modeNames = {
     normal: 'Standart',
-    boost: 'Ses Artırma (Boost 🔥 +%500)',
-    bass: 'Bas Artırma (Bass Boost ⚡ +%360)',
-    nightcore: 'Nightcore 🌙 +%250'
+    bass: 'Bas Artırma (Bass Boost)',
+    nightcore: 'Nightcore 🌙'
   };
   showToast('Ses Modu: ' + (modeNames[mode] || mode));
 }
@@ -682,7 +649,7 @@ function handleTvRemoteKey(event) {
   }
   if (key === 'VolumeUp' || code === 447) {
     event.preventDefault();
-    state.volume = Math.min(1, state.volume + 0.05);
+    state.volume = Math.min(3, state.volume + 0.05);
     state.isMuted = false;
     applyVolumeSettings();
     return true;
@@ -764,6 +731,8 @@ function handleSearch(q) {
   state.searchQuery = query;
   state.currentPlaylistTracks = [];
 
+  document.body.classList.toggle('search-typing', query.length > 0);
+  results.classList.remove('search-loading');
   if (query.length < 2) {
     results.innerHTML = '<div class="section-header"><h2 class="section-title">Popüler Aramalar</h2></div><div class="genre-grid" id="searchGenreGrid"></div>';
     populateSearchGenres();
@@ -772,7 +741,8 @@ function handleSearch(q) {
 
   state.searchTimeout = setTimeout(async () => {
     if (state.searchQuery !== query) return;
-    results.innerHTML = '<div class="loading-spinner" role="status" aria-label="Şarkılar aranıyor"><div class="spinner"></div></div>';
+    results.classList.add('search-loading');
+    results.innerHTML = '<div class="search-discovery-loader" role="status" aria-label="Şarkılar aranıyor"><div class="search-loader-orbit"><span></span><span></span><span></span><i></i></div><div class="search-loader-copy"><strong>Sesin izini sürüyoruz</strong><span>Şarkılar taranıyor, sonuçlar hazırlanıyor</span><div class="search-loader-equalizer"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>';
 
     const responses = await Promise.allSettled([
       searchYouTube(query, 15),
@@ -781,6 +751,7 @@ function handleSearch(q) {
       searchAudius(query, 20)
     ]);
     if (state.searchQuery !== query) return;
+    results.classList.remove('search-loading');
 
     const valueOrEmpty = (result) => result.status === 'fulfilled' && Array.isArray(result.value) ? result.value : [];
     const [youtubeTracks, jamendoTracks, deezerTracks, audiusTracks] = responses.map(valueOrEmpty);
@@ -813,6 +784,7 @@ function renderSearchResults() {
   const tracks = state.currentPlaylistTracks || [];
 
   if (!tracks.length) {
+    results.classList.remove('search-loading');
     results.innerHTML = `
       <div class="empty-state">
         <div class="empty-state-icon">🎧</div>
@@ -968,7 +940,6 @@ function updatePlayerUI() {
   player?.style.removeProperty('display');
   document.getElementById('playerTrackName').textContent=t.name;
   document.getElementById('playerTrackArtist').textContent=t.artist;
-  updateLyricsSyncLabel();
   const ai=document.getElementById('playerArtImg'); ai.src=t.artworkSmall||t.artwork; ai.onerror=function(){this.src=getDefaultArtwork();};
   document.getElementById('playerArt').classList.toggle('playing',state.isPlaying);
   document.getElementById('iconPlay').style.display=state.isPlaying?'none':'block';
@@ -1033,86 +1004,102 @@ async function loadLyricsForTrack(track) {
   const requestId = ++state.lyricRequestId;
   const lyricTrackId = track.id;
   title.textContent = track.name;
-  content.innerHTML = '<div class="lyrics-loading">Müzik çalıyor, canlı sözler yükleniyor...</div>';
+  content.innerHTML = '<div class="lyrics-loading">Şarkı sözleri yükleniyor...</div>';
   state.lyricLines = [];
+  state.rawLyricsForAnimation = '';
+  cancelAnimationFrame(lyricsAnimationFrame);
   state.lyricTrackId = lyricTrackId;
   state.activeLyricIndex = -1;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const timeoutId = setTimeout(() => controller.abort(), 12000);
   try {
-    const trackName = track.name
-      .replace(/\s*\|.*$/i, '')
-      .replace(/\s*[-–]\s*(official|music video|audio).*$/i, '')
-      .trim();
-    const artistName = track.artist
-      .replace(/\s*(official|vevo|records|channel).*$/i, '')
-      .trim();
+    const trackName = String(track.name || '').replace(/\s*\|.*$/i, '').replace(/\s*[-–]\s*(official|music video|audio).*$/i, '').trim();
+    const artistName = String(track.artist || '').replace(/\s*(official|vevo|records|channel).*$/i, '').trim();
+    let lyrics = null;
+    let credit = '';
+    let rawLyricsForAnimation = '';
 
-    // 1. Spicy Lyrics (sync'li sözler, otomatik)
-    try {
-      const spicyUrl = new URL('/api/lyrics', window.location.origin);
-      spicyUrl.searchParams.set('title', trackName);
-      spicyUrl.searchParams.set('artist', artistName);
-      if (track.duration) spicyUrl.searchParams.set('duration', String(Math.round(track.duration)));
-      const spicyResponse = await fetch(spicyUrl, { signal: controller.signal });
-      if (spicyResponse.ok) {
-        const spicyData = await spicyResponse.json();
-        if (requestId !== state.lyricRequestId || state.currentTrack?.id !== lyricTrackId) return;
-        if (spicyData?.syncedLyrics) {
-          state.lyricLines = parseSyncedLyrics(spicyData.syncedLyrics);
-          renderLyrics();
-          syncLyrics(getPlaybackTime());
-          return;
-        }
-        if (spicyData?.plainLyrics?.trim()) {
-          content.innerHTML = `<div class="lyrics-plain">${escapeHtml(spicyData.plainLyrics).replace(/\n/g, '<br>')}</div>`;
-          return;
-        }
+    const proxyUrl = new URL('/api/lyrics', window.location.origin);
+    proxyUrl.searchParams.set('provider', state.lyricsProvider);
+    proxyUrl.searchParams.set('s', trackName);
+    proxyUrl.searchParams.set('a', artistName);
+    proxyUrl.searchParams.set('al', track.album || '');
+    proxyUrl.searchParams.set('d', String(Math.max(0, Math.round(Number(track.duration) || 0))));
+    if (track.youtubeId) proxyUrl.searchParams.set('videoId', track.youtubeId);
+    const response = await fetch(proxyUrl, { signal: controller.signal });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) throw new Error(data?.error || 'Şarkı sözleri servisine ulaşılamadı.');
+
+    if (state.lyricsProvider === 'betterlyrics') {
+      if (data.ttml || data.lyrics && !data.syncedLyrics) {
+        rawLyricsForAnimation = data.ttml || data.lyrics;
+        state.lyricLines = parseTtmlLyrics(rawLyricsForAnimation);
+      } else if (data.syncedLyrics) {
+        rawLyricsForAnimation = data.syncedLyrics;
+        state.lyricLines = parseSyncedLyrics(data.syncedLyrics);
+      } else if (data.plainLyrics?.trim()) {
+        content.innerHTML = `<div class="lyrics-plain">${escapeHtml(data.plainLyrics.trim()).replace(/\\n/g, '<br>')}</div><div class="lyrics-note">${escapeHtml(data._source || 'Zaman kodlu söz bulunamadı.')}</div>`;
       }
-    } catch (spicyError) {
-      // Spicy Lyrics kullanılamıyorsa lrclib'e düş
-    }
-
-    const exactUrl = new URL('https://lrclib.net/api/get');
-    exactUrl.searchParams.set('track_name', trackName);
-    exactUrl.searchParams.set('artist_name', artistName);
-    let response = await fetch(exactUrl, { signal: controller.signal });
-    let data = response.ok ? await response.json() : null;
-
-    if (!data) {
-      const searchUrl = new URL('https://lrclib.net/api/search');
-      searchUrl.searchParams.set('q', `${trackName} ${artistName}`);
-      response = await fetch(searchUrl, { signal: controller.signal });
-      const results = response.ok ? await response.json() : [];
-      data = findMatchingLyrics(results, trackName, artistName);
+      if (data._source) credit = `<div class="lyrics-note">${escapeHtml(data._source)}</div>`;
+      if (!state.lyricLines.length && !data.plainLyrics?.trim()) throw new Error('Better Lyrics ve yedek kaynaklarda söz bulunamadı.');
+    } else {
+      if (data.syncedLyrics) {
+        rawLyricsForAnimation = data.syncedLyrics;
+        state.lyricLines = parseSyncedLyrics(data.syncedLyrics);
+      }
+      else if (data.plainLyrics?.trim()) {
+        content.innerHTML = `<div class="lyrics-plain">${escapeHtml(data.plainLyrics.trim()).replace(/\\n/g, '<br>')}</div><div class="lyrics-note">Zaman kodlu söz bulunamadı.</div>`;
+      } else throw new Error('Bu parça için söz bulunamadı.');
+      if (data._source) credit = `<div class="lyrics-note">${escapeHtml(data._source)}</div>`;
     }
 
     if (requestId !== state.lyricRequestId || state.currentTrack?.id !== lyricTrackId) return;
-    if (data?.syncedLyrics) {
-      state.lyricLines = parseSyncedLyrics(data.syncedLyrics);
-      renderLyrics();
-      syncLyrics(getPlaybackTime());
-      return;
+    if (state.lyricLines.length) {
+      state.rawLyricsForAnimation = rawLyricsForAnimation;
+      const enhanced = rawLyricsForAnimation ? await renderBraccatoLyrics(rawLyricsForAnimation, requestId) : false;
+      if (requestId !== state.lyricRequestId || state.currentTrack?.id !== lyricTrackId) return;
+      if (!enhanced) {
+        content.innerHTML = '<div class="lyrics-empty">Animasyonlu şarkı sözleri yüklenemedi. Konsolda Braccato hatası bulunabilir.</div>';
+      }
     }
-
-    let lyrics = data?.plainLyrics?.trim();
-    if (!lyrics) {
-      try {
-        const ovhUrl = `https://api.lyrics.ovh/v1/${encodeURIComponent(artistName)}/${encodeURIComponent(trackName)}`;
-        const ovhResponse = await fetch(ovhUrl, { signal: controller.signal });
-        if (ovhResponse.ok) {
-          const ovhData = await ovhResponse.json();
-          lyrics = (ovhData?.lyrics || '').trim();
-        }
-      } catch (ovhError) { /* yedek kaynak da yoksa boş kalır */ }
-    }
-    content.innerHTML = lyrics
-      ? `<div class="lyrics-plain">${escapeHtml(lyrics).replace(/\n/g, '<br>')}</div><div class="lyrics-note">Bu parça için zaman kodlu söz bulunamadı.</div>`
-      : '<div class="lyrics-empty">Bu parça için söz bulunamadı.</div>';
+    if (credit) content.insertAdjacentHTML('beforeend', credit);
   } catch (error) {
-    if (requestId === state.lyricRequestId) content.innerHTML = '<div class="lyrics-empty">Canlı söz bulunamadı; müzik çalmaya devam ediyor.</div>';
+    if (requestId === state.lyricRequestId) {
+      content.innerHTML = `<div class="lyrics-empty">${escapeHtml(error.message || 'Şarkı sözleri yüklenemedi.')}</div>`;
+    }
   } finally {
     clearTimeout(timeoutId);
+  }
+}
+function parseTtmlLyrics(raw) {
+  try {
+    const xml = new DOMParser().parseFromString(raw, 'application/xml');
+    if (xml.querySelector('parsererror')) return [];
+    const toSeconds = value => {
+      if (!value) return null;
+      const v = String(value).trim();
+      if (/^\d+(?:\.\d+)?s$/.test(v)) return parseFloat(v);
+      const parts = v.split(':').map(Number);
+      if (parts.some(Number.isNaN)) return null;
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return null;
+    };
+    const lines = [];
+    xml.querySelectorAll('p').forEach(p => {
+      const text = (p.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text) return;
+      let time = toSeconds(p.getAttribute('begin'));
+      if (time === null) {
+        const timedChild = [...p.querySelectorAll('[begin]')].find(node => toSeconds(node.getAttribute('begin')) !== null);
+        if (timedChild) time = toSeconds(timedChild.getAttribute('begin'));
+      }
+      if (time !== null) lines.push({ time, text });
+    });
+    return lines.sort((a,b) => a.time - b.time);
+  } catch (error) {
+    console.warn('TTML lyrics parse failed:', error);
+    return [];
   }
 }
 function findMatchingLyrics(results, trackName, artistName) {
@@ -1148,7 +1135,114 @@ function parseSyncedLyrics(rawLyrics) {
     }));
   }).sort((a, b) => a.time - b.time);
 }
+async function loadBraccatoStyles() {
+  const base = 'https://cdn.jsdelivr.net/npm/@braccato/core@1.22.0/dist/styles/';
+  const files = ['variables.css', 'lyrics.css', 'instrumental.css'];
+  for (const file of files) {
+    const id = 'braccato-style-' + file;
+    if (document.getElementById(id)) continue;
+    await new Promise((resolve, reject) => {
+      const link = document.createElement('link');
+      link.id = id;
+      link.rel = 'stylesheet';
+      link.href = base + file;
+      link.onload = resolve;
+      link.onerror = () => {
+        link.remove();
+        reject(new Error('Braccato stil dosyası yüklenemedi: ' + file));
+      };
+      document.head.appendChild(link);
+    });
+  }
+}
+async function loadBraccatoModules() {
+  if (!braccatoModulesPromise) {
+    braccatoModulesPromise = Promise.all([
+      import('https://esm.sh/@braccato/core@1.22.0/element'),
+      import('https://esm.sh/@braccato/parsers@0.4.3'),
+      loadBraccatoStyles()
+    ]).then(([, parsers]) => {
+      if (!customElements.get('braccato-lyrics')) {
+        throw new Error('Braccato lyrics bileşeni kaydedilemedi.');
+      }
+      return { parsers };
+    }).catch((error) => {
+      braccatoModulesPromise = null;
+      throw error;
+    });
+  }
+  return braccatoModulesPromise;
+}
+async function renderBraccatoLyrics(rawLyrics, requestId) {
+  const content = document.getElementById('lyricsContent');
+  if (!content || !rawLyrics) return false;
+  try {
+    const { parsers } = await loadBraccatoModules();
+    if (requestId !== state.lyricRequestId) return false;
+    const detectParser = parsers.detectParser || parsers.default?.detectParser;
+    if (typeof detectParser !== 'function') throw new Error('Braccato parser bulunamadı.');
+    const parser = detectParser(rawLyrics);
+    if (!parser?.parse) throw new Error('Şarkı sözü formatı desteklenmiyor.');
+
+    const element = document.createElement('braccato-lyrics');
+    element.className = 'braccato-lyrics';
+    element.setAttribute('aria-label', 'Senkronize şarkı sözleri');
+    element.style.display = 'block';
+    element.style.height = '100%';
+    element.style.minHeight = '0';
+    element.style.overflowY = 'auto';
+    element.host = { getScrollElement: () => element };
+    element.addEventListener('braccato:error', (event) => {
+      console.error('Braccato renderer error:', event.detail?.phase, event.detail?.error);
+    });
+    element.lyrics = parser.parse(rawLyrics, Math.max(0, Number(state.currentTrack?.duration) || 0) * 1000);
+    if (!element.lyrics?.length) throw new Error('Animasyon için zaman kodlu söz bulunamadı.');
+
+    const seekFromWord = (event) => {
+      const seconds = Number(event.detail?.timeS);
+      if (!Number.isFinite(seconds)) return;
+      seekPlaybackTo(seconds);
+    };
+    const notifyUserScroll = () => element.renderer?.noteUserScroll?.();
+    element.addEventListener('braccato:line-click', seekFromWord);
+    element.addEventListener('scroll', notifyUserScroll, { passive: true });
+    content.replaceChildren(element);
+
+    cancelAnimationFrame(lyricsAnimationFrame);
+    let lastTime = -1;
+    const tick = () => {
+      if (!element.isConnected || requestId !== state.lyricRequestId) return;
+      const currentTime = getPlaybackTime();
+      if (Math.abs(currentTime - lastTime) > 0.015) {
+        element.currentTime = currentTime;
+        lastTime = currentTime;
+      }
+      const isActuallyPlaying = state.playbackMode === 'youtube'
+        ? Boolean(ytPlayer?.getPlayerState && ytPlayer.getPlayerState() === 1)
+        : !audio.paused;
+      element.playing = isActuallyPlaying;
+      lyricsAnimationFrame = requestAnimationFrame(tick);
+    };
+    tick();
+    return true;
+  } catch (error) {
+    console.info('Braccato kullanılamadı; klasik söz görünümüne dönülüyor:', error);
+    cancelAnimationFrame(lyricsAnimationFrame);
+    return false;
+  }
+}
+function seekPlaybackTo(seconds) {
+  const target = Math.max(0, Number(seconds) || 0);
+  if (state.playbackMode === 'youtube' && ytPlayer?.seekTo) {
+    ytPlayer.seekTo(target, true);
+  } else {
+    audio.currentTime = target;
+  }
+  syncLyrics(target);
+}
+
 function renderLyrics() {
+  cancelAnimationFrame(lyricsAnimationFrame);
   const content = document.getElementById('lyricsContent');
   if (!content) return;
   content.innerHTML = state.lyricLines.map((line, index) =>
@@ -1156,54 +1250,37 @@ function renderLyrics() {
   ).join('');
 }
 function getPlaybackTime() {
-  if (state.playbackMode === 'youtube' && ytPlayer?.getCurrentTime) return ytPlayer.getCurrentTime() || 0;
-  return audio.currentTime || 0;
-}
-function getLyricsOffset(track = state.currentTrack) {
-  if (!track) return 0;
-  if (Object.prototype.hasOwnProperty.call(state.lyricOffsets, track.id)) return state.lyricOffsets[track.id];
-  const name = `${track.artist || ''} ${track.name || ''}`.toLowerCase();
-  if (name.includes('manifest') && name.includes('hileli')) {
-    return name.includes('ajda pekkan') || name.includes('x ajda') ? 8 : -1;
-  }
-  return 0;
+  if (state.playbackMode === 'youtube' && ytPlayer?.getCurrentTime) return Number(ytPlayer.getCurrentTime()) || 0;
+  return Number(audio.currentTime) || 0;
 }
 function syncLyrics(currentTime) {
   if (!state.lyricLines.length || state.lyricTrackId !== state.currentTrack?.id) return;
   if (state.playbackMode === 'audio' && audio.paused) return;
-  const offset = getLyricsOffset(state.currentTrack);
+  const lyricTime = currentTime;
   let nextIndex = -1;
   for (let index = 0; index < state.lyricLines.length; index += 1) {
-    if (state.lyricLines[index].time <= currentTime - offset) nextIndex = index;
+    if (state.lyricLines[index].time <= lyricTime) nextIndex = index;
     else break;
   }
-  if (nextIndex === state.activeLyricIndex) return;
-  state.activeLyricIndex = nextIndex;
-  document.querySelectorAll('.lyric-line').forEach((line, index) => {
-    line.classList.toggle('active', index === nextIndex);
-    if (index === nextIndex && nextIndex >= 0) line.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const changed = nextIndex !== state.activeLyricIndex;
+  if (changed) state.activeLyricIndex = nextIndex;
+  const lines = document.querySelectorAll('.lyric-line');
+  lines.forEach((line, index) => {
+    const isActive = index === nextIndex;
+    line.classList.toggle('active', isActive);
+    if (isActive && nextIndex >= 0) {
+      const start = state.lyricLines[index].time;
+      const end = state.lyricLines[index + 1]?.time ?? (start + 4);
+      const progress = Math.max(0, Math.min(1, (lyricTime - start) / Math.max(0.25, end - start)));
+      line.style.setProperty('--lyric-progress', String(progress));
+      if (changed) line.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    } else {
+      line.style.removeProperty('--lyric-progress');
+    }
   });
 }
 function seekToLyric(time) {
-  const offset = getLyricsOffset(state.currentTrack);
-  const playbackTime = time + offset;
-  if (state.playbackMode === 'youtube' && ytPlayer?.seekTo) ytPlayer.seekTo(playbackTime, true);
-  else audio.currentTime = playbackTime;
-  syncLyrics(playbackTime);
-}
-function adjustLyricsSync(amount) {
-  if (!state.currentTrack) return;
-  const trackId = state.currentTrack.id;
-  state.lyricOffsets[trackId] = Math.max(-60, Math.min(60, getLyricsOffset(state.currentTrack) + amount));
-  localStorage.setItem('spoflix_lyric_offsets', JSON.stringify(state.lyricOffsets));
-  updateLyricsSyncLabel();
-  syncLyrics(getPlaybackTime());
-}
-function updateLyricsSyncLabel() {
-  const label = document.getElementById('lyricsSyncValue');
-  if (!label) return;
-  const offset = getLyricsOffset(state.currentTrack);
-  label.textContent = `${offset >= 0 ? '+' : ''}${offset.toFixed(1)}s`;
+  seekPlaybackTo(time);
 }
 function updatePlayingStates() {
   document.querySelectorAll('.track-card,.track-list-item').forEach(el=>{el.classList.toggle('playing',state.currentTrack&&String(state.currentTrack.id)===String(el.dataset.trackId));});
@@ -1507,25 +1584,33 @@ function closeSettings() {
   const modal = document.getElementById('settingsModal');
   if (modal) modal.hidden = true;
 }
+function setLyricsProvider(provider) {
+  if (!['betterlyrics', 'spicy', 'lrclib'].includes(provider)) return;
+  state.lyricsProvider = provider;
+  localStorage.setItem('spoflix_lyrics_provider', provider);
+  const label = provider === 'betterlyrics' ? 'Better Lyrics' : provider === 'spicy' ? 'Spicy Lyrics' : 'LRCLIB';
+  showToast(`Şarkı sözü kaynağı: ${label}`);
+  if (state.currentTrack && document.getElementById('lyricsPanel')?.classList.contains('open')) {
+    loadLyricsForTrack(state.currentTrack);
+  }
+}
+
 function syncSettingsUI() {
   const volume = document.getElementById('settingsVolume');
   const value = document.getElementById('settingsVolumeValue');
   const muteButton = document.getElementById('settingsMuteButton');
-  const basePct = Math.round(state.volume * 100);
-  const totalPct = state.isBoosted ? Math.round(basePct * state.boostMultiplier) : basePct;
-
-  if (volume) volume.value = String(totalPct);
-  if (value) {
-    if (state.isMuted) value.textContent = 'Sessiz';
-    else if (state.isBoosted || totalPct > 100) value.textContent = `${totalPct}% (Boost 🔥)`;
-    else value.textContent = `${totalPct}%`;
-  }
+  const volumeLimit = state.playbackMode === 'youtube' ? 100 : 300;
+  const basePct = Math.min(volumeLimit, Math.round(state.volume * 100));
+  if (volume) volume.value = String(basePct);
+  if (value) value.textContent = state.isMuted ? 'Sessiz' : `${basePct}%`;
   if (muteButton) {
     muteButton.textContent = state.isMuted ? 'Açık' : 'Kapalı';
     muteButton.setAttribute('aria-pressed', String(state.isMuted));
   }
   const qualitySelect = document.getElementById('settingsAudioQuality');
   if (qualitySelect) qualitySelect.value = state.audioQuality;
+  const lyricsSelect = document.getElementById('settingsLyricsProvider');
+  if (lyricsSelect) lyricsSelect.value = state.lyricsProvider;
   updateSleepTimerStatus();
   updateAudioModeUI();
 }
@@ -1534,15 +1619,8 @@ function setSettingsVolume(value) {
   const num = Number(value);
   initAudioEngine();
   state.isMuted = false;
-  if (num > 100) {
-    state.volume = 1.0;
-    state.isBoosted = true;
-    state.boostMultiplier = num / 100;
-  } else {
-    state.volume = Math.max(0, num / 100);
-    state.isBoosted = false;
-    state.boostMultiplier = 1.8;
-  }
+  const maxVolume = state.playbackMode === 'youtube' ? 1 : 3;
+  state.volume = Math.max(0, Math.min(maxVolume, num / 100));
   applyVolumeSettings();
 }
 
@@ -1651,6 +1729,7 @@ function resetSettings() {
   setSettingsVolume(80);
   setAudioQuality('medium');
   setSleepTimer(0);
+  setLyricsProvider('betterlyrics');
   state.isMuted = false;
   applyTheme('dark');
   syncSettingsUI();
@@ -1900,7 +1979,7 @@ async function initApp() {
   createHeroParticles();
   initTheme();
   updateAudioModeUI();
-  try { state.lyricOffsets = JSON.parse(localStorage.getItem('spoflix_lyric_offsets') || '{}'); } catch (error) { state.lyricOffsets = {}; }
+  localStorage.removeItem('spoflix_lyric_offsets');
   updateAccountUI();
   try { await initDatabase(); await loadMySongsFromDB(); } catch(e) { console.error('DB init failed:',e); }
   const grid = document.getElementById('turkeyTrendGrid');
@@ -2018,7 +2097,6 @@ document.addEventListener('keydown',(e)=>{
     case 'ArrowLeft': if(e.shiftKey) playPrev(); else audio.currentTime=Math.max(audio.currentTime-5,0); break;
     case 'ArrowUp': e.preventDefault(); initAudioEngine(); state.volume=Math.min(1.0, state.volume+0.05); state.isMuted=false; applyVolumeSettings(); break;
     case 'ArrowDown': e.preventDefault(); initAudioEngine(); state.volume=Math.max(0, state.volume-0.05); state.isMuted=false; applyVolumeSettings(); break;
-    case 'KeyB': e.preventDefault(); toggleBoost(); break;
     case 'KeyM': toggleMute(); break;
     case 'KeyS': if(e.ctrlKey){ e.preventDefault(); navigateTo('search'); } break;
   }
@@ -2322,7 +2400,7 @@ function updateVolumeFromEvent(e) {
   const ratio = Math.max(0, Math.min(1.0, (cx - rect.left) / rect.width));
   
   initAudioEngine();
-  state.volume = ratio; 
+  state.volume = ratio * (state.playbackMode === 'youtube' ? 1 : 3); 
   state.isMuted = false; 
   applyVolumeSettings();
 }
@@ -2343,33 +2421,14 @@ function updateVolumeIcon() {
 
 function updateVolumeUI() {
   const badge = document.getElementById('volumeBadge');
-  const boostBtn = document.getElementById('btnPlayerBoost');
   const fill = document.getElementById('volumeFill');
   const basePct = Math.round(state.volume * 100);
-
-  if (fill) {
-    fill.style.width = state.isMuted ? '0%' : `${basePct}%`;
-  }
-
+  const visualMax = state.playbackMode === 'youtube' ? 1 : 3;
+  if (fill) fill.style.width = state.isMuted ? '0%' : `${Math.min(100, basePct / visualMax)}%`;
   if (badge) {
-    if (state.isMuted) {
-      badge.textContent = 'MUTE';
-      badge.classList.remove('boosted');
-    } else if (state.isBoosted) {
-      const modeExtra = state.audioMode === 'boost' ? 2.0 : (state.audioMode === 'bass' ? 1.8 : (state.audioMode === 'nightcore' ? 1.5 : 1.0));
-      const boostedVal = Math.round(basePct * state.boostMultiplier * modeExtra);
-      badge.textContent = `🔥 ${boostedVal}%`;
-      badge.classList.add('boosted');
-    } else {
-      badge.textContent = `${basePct}%`;
-      badge.classList.remove('boosted');
-    }
+    badge.textContent = state.isMuted ? 'MUTE' : `${basePct}%`;
+    badge.classList.remove('boosted');
   }
-
-  if (boostBtn) {
-    boostBtn.classList.toggle('active', state.isBoosted);
-  }
-
   updateVolumeIcon();
   syncSettingsUI();
 }

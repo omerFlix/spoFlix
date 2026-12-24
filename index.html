@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SpoFlix - Müzik Dinle</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261123-quality1"></head>
+    <link rel="stylesheet" href="style.css?v=20261223-samsungtv1"></head>
 <body>
 
     <div class="app-container">
@@ -64,7 +64,6 @@
                         <div id="headerAudioModesMenu" class="header-audio-modes-menu" hidden>
                             <span class="audio-modes-label">SES MODU</span>
                             <button type="button" class="audio-mode-option" data-audio-mode="normal" onclick="setAudioMode('normal'); toggleAudioModes();">Standart</button>
-                            <button type="button" class="audio-mode-option" data-audio-mode="boost" onclick="setAudioMode('boost'); toggleAudioModes();">🔊 Ses Artırma (+500%)</button>
                             <button type="button" class="audio-mode-option" data-audio-mode="bass" onclick="setAudioMode('bass'); toggleAudioModes();">⚡ Bas Artırma (Bass Boost)</button>
                             <button type="button" class="audio-mode-option" data-audio-mode="nightcore" onclick="setAudioMode('nightcore'); toggleAudioModes();">🌙 Nightcore</button>
                         </div>
@@ -241,9 +240,6 @@
                 </div>
             </div>
             <span id="volumeBadge" class="volume-badge">80%</span>
-            <button id="btnPlayerBoost" class="btn-boost" onclick="toggleBoost()" title="Ses Artırma (Boost Modu)">
-                <span>⚡ BOOST</span>
-            </button>
             <button id="lyricsBtn" class="control-btn lyrics-btn" onclick="toggleLyrics()" title="Şarkı sözlerini göster" aria-label="Şarkı sözlerini göster">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 0 0-9 9c0 2.5 1 4.8 2.7 6.5L4 21l2.5-1.5A9 9 0 1 0 12 3zm-1.5 8.5h3m-3 3h6"/></svg>
             </button>
@@ -252,6 +248,7 @@
             <div class="lyrics-panel-header">
                 <strong id="lyricsTitle">Şarkı Sözleri</strong>
                 <div class="lyrics-tools">
+                    <span class="lyrics-sync-status">Canlı senkron</span>
                     <button class="control-btn" onclick="toggleLyrics()" title="Kapat" aria-label="Sözleri kapat">&times;</button>
                 </div>
             </div>
@@ -310,10 +307,10 @@
             <h2 id="settingsTitle">Ayarlar</h2>
             <div class="settings-row">
                 <div>
-                    <strong>Ses Seviyesi & Boost</strong>
+                    <strong>Ses Seviyesi (0–300%)</strong>
                     <span id="settingsVolumeValue">80%</span>
                 </div>
-                <input id="settingsVolume" class="settings-range" type="range" min="0" max="200" value="80" oninput="setSettingsVolume(this.value)">
+                <input id="settingsVolume" class="settings-range" type="range" min="0" max="300" step="5" value="80" oninput="setSettingsVolume(this.value)">
             </div>
             <div class="settings-row settings-choice-row">
                 <div>
@@ -322,9 +319,8 @@
                 </div>
                 <div class="settings-mode-btns">
                     <button type="button" class="settings-mode-btn" data-mode="normal" onclick="setAudioMode('normal')">Normal</button>
-                    <button type="button" class="settings-mode-btn" data-mode="boost" onclick="setAudioMode('boost')">🔊 Boost (+500%)</button>
-                    <button type="button" class="settings-mode-btn" data-mode="bass" onclick="setAudioMode('bass')">⚡ Bas (+360%)</button>
-                    <button type="button" class="settings-mode-btn" data-mode="nightcore" onclick="setAudioMode('nightcore')">🌙 NC (+250%)</button>
+                    <button type="button" class="settings-mode-btn" data-mode="bass" onclick="setAudioMode('bass')">⚡ Bas (EQ)</button>
+                    <button type="button" class="settings-mode-btn" data-mode="nightcore" onclick="setAudioMode('nightcore')">🌙 Nightcore</button>
                 </div>
             </div>
             <div class="settings-row settings-choice-row">
@@ -344,6 +340,18 @@
                     <option value="maximum">Maksimum</option>
                 </select>
                 <span class="settings-help">Jamendo akış biçimleri: MP3, MP3 VBR, OGG ve FLAC. Çok yüksek ile maksimum kayıpsız FLAC kullanır; YouTube ve diğer kaynaklar kendi kalitesini seçer.</span>
+            </div>
+            <div class="settings-row settings-quality-row">
+                <div>
+                    <strong>Şarkı Sözü Kaynağı</strong>
+                    <span>Şarkı sözlerinin hangi servisten alınacağını seç.</span>
+                </div>
+                <select id="settingsLyricsProvider" class="settings-select" onchange="setLyricsProvider(this.value)" aria-label="Şarkı sözü kaynağı">
+                    <option value="betterlyrics">Better Lyrics</option>
+                    <option value="spicy">Spicy Lyrics</option>
+                    <option value="lrclib">LRCLIB</option>
+                </select>
+                <span class="settings-help">Better Lyrics önce TTML, sonra Kugou ve LRCLIB yedeklerini dener. Spicy Lyrics senkronize sözler sağlar (SPICY_LYRICS_SECRET_KEY gerekli).</span>
             </div>
             <div class="settings-row settings-choice-row">
                 <div class="settings-inline-label">

@@ -35,21 +35,32 @@ function parseAllowedUrl(value) {
 const ytmusicCache = new Map();
 const YTMUSIC_CACHE_TTL = 50 * 60 * 1000;
 
-async function resolveYouTubeMusicAudio(videoId) {
-  const cached = ytmusicCache.get(videoId);
-  if (cached && cached.expiry > Date.now()) return cached;
+// Data merkezi IP'leri bazı InnerTube istemcilerinde bot kontrolüne takılabiliyor;
+// bu yüzden anahtarsız çalışan istemciler sırayla denenir.
+const YTMUSIC_CLIENTS = [
+  { clientName: 'ANDROID', clientVersion: '20.10.38', androidSdkVersion: 30, deviceMake: 'Google', deviceModel: 'Pixel 7', osName: 'Android', osVersion: '13' },
+  { clientName: 'ANDROID_VR', clientVersion: '1.65.10', androidSdkVersion: 32, deviceMake: 'Google', deviceModel: 'Quest 3', osName: 'Android', osVersion: '12L' },
+  { clientName: 'IOS', clientVersion: '20.10.4', deviceMake: 'Apple', deviceModel: 'iPhone16,2', osName: 'iPhone', osVersion: '17.5.1' },
+  { clientName: 'TVHTML5_SIMPLY', clientVersion: '2.0', deviceMake: 'Samsung', deviceModel: 'SmartTV2022', userAgent: 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) 76.0.3804.0/6.0 TV Safari/537.36' }
+];
 
+async function fetchPlayerPayload(videoId, client) {
   const upstream = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'User-Agent': 'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip' },
+    headers: {
+      'Content-Type': 'application/json',
+      'User-Agent': client.userAgent || 'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip'
+    },
     body: JSON.stringify({
       context: {
         client: {
-          clientName: 'ANDROID',
-          clientVersion: '20.10.38',
-          androidSdkVersion: 30,
+          clientName: client.clientName,
+          clientVersion: client.clientVersion,
           hl: 'tr',
-          gl: 'TR'
+          gl: 'TR',
+          ...(client.androidSdkVersion ? { androidSdkVersion: client.androidSdkVersion } : {}),
+          ...(client.deviceMake ? { deviceMake: client.deviceMake, deviceModel: client.deviceModel } : {}),
+          ...(client.osName ? { osName: client.osName, osVersion: client.osVersion } : {})
         }
       },
       videoId,
@@ -58,34 +69,49 @@ async function resolveYouTubeMusicAudio(videoId) {
     }),
     signal: AbortSignal.timeout(15000)
   });
-  const data = await upstream.json().catch(() => null);
-  const status = data?.playabilityStatus?.status;
-  if (!upstream.ok || !data || (status && status !== 'OK')) {
-    throw new Error('unplayable:' + (status || upstream.status));
+  return upstream.json().catch(() => null);
+}
+
+async function resolveYouTubeMusicAudio(videoId) {
+  const cached = ytmusicCache.get(videoId);
+  if (cached && cached.expiry > Date.now()) return cached;
+
+  let lastError = 'no-response';
+  for (const client of YTMUSIC_CLIENTS) {
+    try {
+      const data = await fetchPlayerPayload(videoId, client);
+      const status = data?.playabilityStatus?.status;
+      if (!data || (status && status !== 'OK')) {
+        lastError = 'unplayable:' + (status || 'empty');
+        continue;
+      }
+      const formats = [
+        ...(data.streamingData?.adaptiveFormats || []),
+        ...(data.streamingData?.formats || [])
+      ].filter((format) => format.url && String(format.mimeType || '').startsWith('audio/'));
+      if (!formats.length) { lastError = 'no-audio-format'; continue; }
+
+      formats.sort((a, b) => {
+        const aMp4 = String(a.mimeType || '').includes('mp4') ? 0 : 1;
+        const bMp4 = String(b.mimeType || '').includes('mp4') ? 0 : 1;
+        if (aMp4 !== bMp4) return aMp4 - bMp4;
+        return (b.bitrate || 0) - (a.bitrate || 0);
+      });
+
+      const best = formats[0];
+      const entry = {
+        url: best.url,
+        mime: String(best.mimeType || 'audio/mp4').split(';')[0],
+        expiry: Date.now() + YTMUSIC_CACHE_TTL
+      };
+      if (ytmusicCache.size > 200) ytmusicCache.clear();
+      ytmusicCache.set(videoId, entry);
+      return entry;
+    } catch (error) {
+      lastError = error.message;
+    }
   }
-
-  const formats = [
-    ...(data.streamingData?.adaptiveFormats || []),
-    ...(data.streamingData?.formats || [])
-  ].filter((format) => format.url && String(format.mimeType || '').startsWith('audio/'));
-  if (!formats.length) throw new Error('no-audio-format');
-
-  formats.sort((a, b) => {
-    const aMp4 = String(a.mimeType || '').includes('mp4') ? 0 : 1;
-    const bMp4 = String(b.mimeType || '').includes('mp4') ? 0 : 1;
-    if (aMp4 !== bMp4) return aMp4 - bMp4;
-    return (b.bitrate || 0) - (a.bitrate || 0);
-  });
-
-  const best = formats[0];
-  const entry = {
-    url: best.url,
-    mime: String(best.mimeType || 'audio/mp4').split(';')[0],
-    expiry: Date.now() + YTMUSIC_CACHE_TTL
-  };
-  if (ytmusicCache.size > 200) ytmusicCache.clear();
-  ytmusicCache.set(videoId, entry);
-  return entry;
+  throw new Error(lastError);
 }
 
 module.exports = async function streamProxy(request, response) {

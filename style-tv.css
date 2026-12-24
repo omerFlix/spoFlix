@@ -1778,6 +1778,8 @@ body.tv-mode *:focus {
   outline-offset: 2px;
 }
 
+.volume-badge.is-boosted { color: #ff0033; font-weight: 800; }
+
 
 /* ============================================================
    Tizen 3.0 / Chromium M47 compatibility layer (generated)

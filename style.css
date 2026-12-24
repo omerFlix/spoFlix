@@ -1777,3 +1777,5 @@ body.tv-mode *:focus {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+
+.volume-badge.is-boosted { color: var(--accent); font-weight: 800; }

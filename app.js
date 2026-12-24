@@ -146,13 +146,13 @@ function initAudioEngine() {
     masterGain = audioContext.createGain();
     masterGain.gain.value = 1.0;
 
-    // 200%'e kadar gerçek çıkışta kırpılmayı önleyen limiter
+    // 500%'e kadar gerçek çıkışta patlamayı ve kırpılmayı önleyen sert limiter
     outputLimiter = audioContext.createDynamicsCompressor();
-    outputLimiter.threshold.value = -3;
-    outputLimiter.knee.value = 6;
-    outputLimiter.ratio.value = 12;
-    outputLimiter.attack.value = 0.003;
-    outputLimiter.release.value = 0.25;
+    outputLimiter.threshold.value = -1;
+    outputLimiter.knee.value = 3;
+    outputLimiter.ratio.value = 20;
+    outputLimiter.attack.value = 0.002;
+    outputLimiter.release.value = 0.18;
 
     audioAnalyser = audioContext.createAnalyser();
     audioAnalyser.fftSize = 256;
@@ -178,24 +178,26 @@ function applyAudioModeSettings() {
   const mode = state.audioMode || 'normal';
   let rate = 1.0;
 
-  if (bassFilter && subBassFilter && trebleFilter && audioModeGain) {
+  if (bassFilter && subBassFilter && trebleFilter && audioModeGain && audioContext) {
+    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+    const now = audioContext.currentTime;
     if (mode === 'bass') {
-      subBassFilter.gain.value = 7;
-      bassFilter.gain.value = 8;
-      trebleFilter.gain.value = 0;
-      audioModeGain.gain.value = 1.0;
+      subBassFilter.gain.setTargetAtTime(12, now, 0.015);
+      bassFilter.gain.setTargetAtTime(14, now, 0.015);
+      trebleFilter.gain.setTargetAtTime(1.5, now, 0.015);
+      audioModeGain.gain.setTargetAtTime(1.25, now, 0.015);
       rate = 1.0;
     } else if (mode === 'nightcore') {
-      subBassFilter.gain.value = 5;
-      bassFilter.gain.value = 8;
-      trebleFilter.gain.value = 10;
-      audioModeGain.gain.value = 1.25;
+      subBassFilter.gain.setTargetAtTime(6, now, 0.015);
+      bassFilter.gain.setTargetAtTime(9, now, 0.015);
+      trebleFilter.gain.setTargetAtTime(11, now, 0.015);
+      audioModeGain.gain.setTargetAtTime(1.25, now, 0.015);
       rate = 1.18;
     } else {
-      subBassFilter.gain.value = 0;
-      bassFilter.gain.value = 0;
-      trebleFilter.gain.value = 0;
-      audioModeGain.gain.value = 1.0;
+      subBassFilter.gain.setTargetAtTime(0, now, 0.015);
+      bassFilter.gain.setTargetAtTime(0, now, 0.015);
+      trebleFilter.gain.setTargetAtTime(0, now, 0.015);
+      audioModeGain.gain.setTargetAtTime(1.0, now, 0.015);
       rate = 1.0;
     }
   }
@@ -209,9 +211,9 @@ function applyAudioModeSettings() {
 function applyVolumeSettings() {
   initAudioEngine();
   const isYouTube = state.playbackMode === 'youtube';
-  const maxVolume = 1;
-  if (state.volume > 1) state.volume = 1;
-  const effectiveGain = state.isMuted ? 0 : Math.min(maxVolume, Math.max(0, state.volume));
+  const maxVolume = 5;
+  state.volume = Math.min(maxVolume, Math.max(0, Number(state.volume) || 0));
+  const effectiveGain = state.isMuted ? 0 : state.volume;
 
   // HTML5 kaynaklarında GainNode gerçek çıkış seviyesini uygular; YouTube iframe'i bu zincire bağlanamaz.
   if (!isYouTube && masterGain && audioContext) {
@@ -272,7 +274,7 @@ function setAudioMode(mode) {
     bass: 'Bas Artırma (Bass Boost)',
     nightcore: 'Nightcore 🌙'
   };
-  showToast('Ses Modu: ' + (modeNames[mode] || mode));
+  if (mode === 'bass' && state.playbackMode === 'youtube') { showToast('Bas Modu seçildi (Not: YouTube iframe EQ engellidir; yerel/HTML5 şarkılarda anında uygulanır)'); } else { showToast('Ses Modu: ' + (modeNames[mode] || mode)); }
 }
 
 function startAudioMotion() {
@@ -766,7 +768,12 @@ function handleSearch(q) {
     const valueOrEmpty = (result) => result.status === 'fulfilled' && Array.isArray(result.value) ? result.value : [];
     const [youtubeTracks, jamendoTracks, deezerTracks, audiusTracks] = responses.map(valueOrEmpty);
     const playableYouTubeTracks = youtubeTracks.filter((track) => !state.unplayableYouTubeIds.has(track.youtubeId));
-    const candidates = [...playableYouTubeTracks, ...audiusTracks, ...jamendoTracks, ...deezerTracks];
+    if (!playableYouTubeTracks.length) {
+      showToast('YouTube araması şu an yanıt vermedi, alternatif kaynaklar listeleniyor.');
+    }
+    const candidates = playableYouTubeTracks.length >= 3
+      ? [...playableYouTubeTracks]
+      : [...playableYouTubeTracks, ...audiusTracks, ...jamendoTracks, ...deezerTracks];
     const seen = new Set();
     const tracks = candidates.filter((track) => {
       if (!track || (!track.isFullSong && !String(track.id || '').startsWith('local_'))) return false;
@@ -1656,8 +1663,10 @@ function setSettingsVolume(value) {
   const num = Number(value);
   initAudioEngine();
   state.isMuted = false;
-  const maxVolume = state.playbackMode === 'youtube' ? 1 : 2;
-  state.volume = Math.max(0, Math.min(maxVolume, num / 100));
+  state.volume = Math.max(0, Math.min(5, num / 100));
+  if (state.volume > 1) {
+    warnIfYouTubeLimit('Not: YouTube iframe seste %100 üstünü engeller; yerel/HTML5 şarkılarda %500 çalışır.');
+  }
   applyVolumeSettings();
 }
 
@@ -2458,15 +2467,22 @@ function updateVolumeIcon() {
   if (mute) mute.style.display = isSilent ? 'block' : 'none';
 }
 
+let _lastYtBoostWarn = 0;
+function warnIfYouTubeLimit(reason) {
+  if (state.playbackMode !== 'youtube') return;
+  const now = Date.now();
+  if (now - _lastYtBoostWarn < 5000) return;
+  _lastYtBoostWarn = now;
+  showToast(reason);
+}
 function updateVolumeUI() {
   const badge = document.getElementById('volumeBadge');
   const fill = document.getElementById('volumeFill');
   const basePct = Math.round(state.volume * 100);
-  const visualMax = state.playbackMode === 'youtube' ? 1 : 2;
-  if (fill) fill.style.width = state.isMuted ? '0%' : `${Math.min(100, basePct / visualMax)}%`;
+  if (fill) fill.style.width = state.isMuted ? '0%' : `${Math.min(100, basePct / 5)}%`;
   if (badge) {
     badge.textContent = state.isMuted ? 'MUTE' : `${basePct}%`;
-    badge.classList.remove('boosted');
+    badge.classList.toggle('is-boosted', !state.isMuted && basePct > 100);
   }
   updateVolumeIcon();
   syncSettingsUI();

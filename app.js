@@ -1410,7 +1410,7 @@ audio.addEventListener('canplay', () => { state.audioReady = true; });
 
 // Mobilde arka planda kesintisiz geçiş: setTimeout olmadan anında sonraki şarkıya geç
 audio.addEventListener('ended', () => {
-  if (state.playbackMode !== 'audio' || !state.currentTrack?.previewUrl) return;
+  if (state.playbackMode !== 'audio') return;
   if (state.repeatMode === 2) {
     audio.currentTime = 0;
     audio.play().catch(() => {});
@@ -1421,6 +1421,21 @@ audio.addEventListener('ended', () => {
 });
 
 audio.addEventListener('error', (e) => {
+  const failedTrack = state.currentTrack;
+  // YouTube Music doğrudan akışı başarısız olursa iframe embed'e düş.
+  if (state.playbackMode === 'audio' && failedTrack?.youtubeId &&
+      typeof audio.src === 'string' && audio.src.indexOf('ytmusic=') !== -1) {
+    const failedToken = state.playToken;
+    const failedTrackId = failedTrack.id;
+    console.warn('YouTube Music stream error, falling back to embed:', e);
+    setTimeout(() => {
+      if (failedToken !== state.playToken || state.currentTrack?.id !== failedTrackId) return;
+      if (state.playbackMode === 'audio' && typeof audio.src === 'string' && audio.src.indexOf('ytmusic=') !== -1) {
+        playYouTubeEmbed(failedTrack);
+      }
+    }, 400);
+    return;
+  }
   if (state.playbackMode !== 'audio' || !state.currentTrack?.previewUrl) return;
   const failedToken = state.playToken;
   const failedTrackId = state.currentTrack.id;
@@ -2262,6 +2277,43 @@ function onYtPlayerStateChange(event) {
   }
 }
 
+// YouTube iframe embed oynatma — YouTube Music doğrudan akışı
+// başarısız olduğunda yedek olarak kullanılır (ses %100 ile sınırlı).
+function playYouTubeEmbed(track) {
+  state.playbackMode = 'youtube';
+  document.getElementById("totalTime").textContent = "0:00";
+  document.getElementById("currentTime").textContent = "0:00";
+  document.getElementById("progressFill").style.width = "0%";
+
+  if (!track?.youtubeId) {
+    state.isPlaying = false;
+    showToast('Bu şarkı için YouTube videosu bulunamadı.');
+    updatePlayerUI();
+    updatePlayingStates();
+    return;
+  }
+  if (ytPlayerReady && ytPlayer) {
+    ytPlayer.loadVideoById(track.youtubeId);
+    ytPlayer.unMute();
+    ytPlayer.setVolume(state.isMuted ? 0 : Math.min(100, state.volume * 100));
+    ytPlayer.playVideo();
+    state.isPlaying = true;
+  } else {
+    state.isPlaying = false;
+    pendingYoutubeTrack = track;
+    showToast('YouTube oynatıcı hazırlanıyor...');
+    updatePlayerUI();
+    updatePlayingStates();
+    setTimeout(() => {
+      if (pendingYoutubeTrack?.id === track.id && state.currentTrack?.id === track.id) {
+        pendingYoutubeTrack = null;
+        showToast('YouTube oynatıcı hazır değil. Biraz sonra tekrar dene.');
+        updatePlayerUI();
+      }
+    }, 10000);
+  }
+}
+
 // ── 2. OYNATMA VE KONTROL FONKSİYONLARI ──
 function stopCurrentPlayback() {
   audio.pause();
@@ -2344,40 +2396,29 @@ async function playTrack(track) {
       });
       state.isPlaying = true;
     }
-  } else if (ytPlayerReady && ytPlayer) {
-    state.playbackMode = 'youtube';
+  } else if (track.youtubeId) {
+    // YouTube Music altyapısı: iframe embed yerine InnerTube (ANDROID istemcisi)
+    // üzerinden çözülen doğrudan ses akışı. Web Audio zincirine bağlandığı için
+    // %200'e kadar gerçek ses artışı, EQ ve nightcore hızı çalışır.
+    // Akış alınamazsa audio 'error' olayı playYouTubeEmbed'e düşürür.
+    state.playbackMode = 'audio';
     document.getElementById("totalTime").textContent = "0:00";
     document.getElementById("currentTime").textContent = "0:00";
     document.getElementById("progressFill").style.width = "0%";
-    
-    if (!track.youtubeId) {
-      state.isPlaying = false;
-      showToast('Bu şarkı için YouTube videosu bulunamadı.');
+    audio.src = '/api/stream?ytmusic=' + encodeURIComponent(track.youtubeId);
+    audio.currentTime = 0;
+    state.isPlaying = true;
+    audio.play().then(() => {
+      if (myToken !== state.playToken) return;
+      state.isPlaying = true;
+      startAudioMotion();
       updatePlayerUI();
       updatePlayingStates();
-      return;
-    }
-    ytPlayer.loadVideoById(track.youtubeId);
-    ytPlayer.unMute();
-    ytPlayer.setVolume(state.isMuted ? 0 : Math.min(100, state.volume * 100));
-    if (shouldPlay) {
-      ytPlayer.playVideo();
-      state.isPlaying = true;
-    }
-  } else if (track.youtubeId) {
-    state.playbackMode = 'youtube';
-    state.isPlaying = false;
-    pendingYoutubeTrack = track;
-    showToast('YouTube oynatıcı hazırlanıyor...');
-    updatePlayerUI();
-    updatePlayingStates();
-    setTimeout(() => {
-      if (pendingYoutubeTrack?.id === track.id && state.currentTrack?.id === track.id) {
-        pendingYoutubeTrack = null;
-        showToast('YouTube oynatıcı hazır değil. Biraz sonra tekrar dene.');
-        updatePlayerUI();
-      }
-    }, 10000);
+    }).catch(e => {
+      if (myToken !== state.playToken) return;
+      console.warn('YouTube Music stream play() failed, falling back to embed:', e);
+      playYouTubeEmbed(track);
+    });
   } else {
     state.playbackMode = 'audio';
     state.isPlaying = false;

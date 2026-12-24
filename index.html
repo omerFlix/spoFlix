@@ -10,9 +10,9 @@
         // JS API'leri yok — TV tarayıcılarına polyfill + çözülmüş stiller ver.
         var isTvUA = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(navigator.userAgent || '');
         if (isTvUA) {
-            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-redesign">');
+            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-ytmusic">');
         } else {
-            document.write('<link rel="stylesheet" href="style.css?v=20261224-redesign">');
+            document.write('<link rel="stylesheet" href="style.css?v=20261224-ytmusic">');
         }
     </script>
 </head>
@@ -395,10 +395,10 @@
                 var appScript = document.createElement('script');
                 if (isTvBrowser) {
                     var polyfillScript = document.createElement('script');
-                    polyfillScript.src = 'tv-polyfills.js?v=20261224-redesign';
+                    polyfillScript.src = 'tv-polyfills.js?v=20261224-ytmusic';
                     document.body.appendChild(polyfillScript);
                 }
-                appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-redesign' : 'app.js?v=20261224-redesign';
+                appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-ytmusic' : 'app.js?v=20261224-ytmusic';
                 document.body.appendChild(appScript);
             }());
         </script>

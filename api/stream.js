@@ -6,6 +6,7 @@ const ALLOWED_HOSTS = [
   'altego.net',
   'deezer.com',
   'dzcdn.net',
+  'googlevideo.com',
   'jamendo.com',
   'jamendo.net',
   'monophonic.digital',
@@ -27,6 +28,66 @@ function parseAllowedUrl(value) {
   return url;
 }
 
+// YouTube Music / YouTube ses akışı: InnerTube ANDROID istemcisi API anahtarı
+// gerektirmeden çözülmemiş (cipher'sız) googlevideo URL'leri döndürür.
+// googlevideo URL'leri isteği yapan IP'ye bağlı olduğundan çözümleme ve indirme
+// aynı fonksiyon çağrısında yapılır; sonuç kısa süreli olarak önbelleğe alınır.
+const ytmusicCache = new Map();
+const YTMUSIC_CACHE_TTL = 50 * 60 * 1000;
+
+async function resolveYouTubeMusicAudio(videoId) {
+  const cached = ytmusicCache.get(videoId);
+  if (cached && cached.expiry > Date.now()) return cached;
+
+  const upstream = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip' },
+    body: JSON.stringify({
+      context: {
+        client: {
+          clientName: 'ANDROID',
+          clientVersion: '20.10.38',
+          androidSdkVersion: 30,
+          hl: 'tr',
+          gl: 'TR'
+        }
+      },
+      videoId,
+      contentCheckOk: true,
+      racyCheckOk: true
+    }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const data = await upstream.json().catch(() => null);
+  const status = data?.playabilityStatus?.status;
+  if (!upstream.ok || !data || (status && status !== 'OK')) {
+    throw new Error('unplayable:' + (status || upstream.status));
+  }
+
+  const formats = [
+    ...(data.streamingData?.adaptiveFormats || []),
+    ...(data.streamingData?.formats || [])
+  ].filter((format) => format.url && String(format.mimeType || '').startsWith('audio/'));
+  if (!formats.length) throw new Error('no-audio-format');
+
+  formats.sort((a, b) => {
+    const aMp4 = String(a.mimeType || '').includes('mp4') ? 0 : 1;
+    const bMp4 = String(b.mimeType || '').includes('mp4') ? 0 : 1;
+    if (aMp4 !== bMp4) return aMp4 - bMp4;
+    return (b.bitrate || 0) - (a.bitrate || 0);
+  });
+
+  const best = formats[0];
+  const entry = {
+    url: best.url,
+    mime: String(best.mimeType || 'audio/mp4').split(';')[0],
+    expiry: Date.now() + YTMUSIC_CACHE_TTL
+  };
+  if (ytmusicCache.size > 200) ytmusicCache.clear();
+  ytmusicCache.set(videoId, entry);
+  return entry;
+}
+
 module.exports = async function streamProxy(request, response) {
   if (!['GET', 'HEAD'].includes(request.method)) {
     response.setHeader('Allow', 'GET, HEAD');
@@ -34,7 +95,24 @@ module.exports = async function streamProxy(request, response) {
     return;
   }
 
-  const targetUrl = parseAllowedUrl(request.query.url);
+  let targetUrl = parseAllowedUrl(request.query.url);
+  let forcedMime = null;
+  if (!targetUrl && request.query.ytmusic) {
+    const videoId = String(request.query.ytmusic).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20);
+    if (!videoId) {
+      response.status(400).end('Unsupported audio URL');
+      return;
+    }
+    try {
+      const resolved = await resolveYouTubeMusicAudio(videoId);
+      targetUrl = parseAllowedUrl(resolved.url);
+      forcedMime = resolved.mime;
+    } catch (error) {
+      console.warn('YouTube Music resolve failed:', videoId, error.message);
+      response.status(502).end('YouTube Music stream unavailable');
+      return;
+    }
+  }
   if (!targetUrl) {
     response.status(400).end('Unsupported audio URL');
     return;
@@ -83,7 +161,7 @@ module.exports = async function streamProxy(request, response) {
     response.setHeader('Accept-Ranges', upstream.headers.get('accept-ranges') || 'bytes');
     response.setHeader('Access-Control-Allow-Origin', '*');
     response.setHeader('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges, Content-Length');
-    response.setHeader('Content-Type', upstream.headers.get('content-type') || 'audio/mpeg');
+    response.setHeader('Content-Type', forcedMime || upstream.headers.get('content-type') || 'audio/mpeg');
     response.setHeader('Cache-Control', 'no-store');
     for (const name of ['content-length', 'content-range']) {
       const value = upstream.headers.get(name);

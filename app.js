@@ -1047,6 +1047,32 @@ async function loadLyricsForTrack(track) {
     const artistName = track.artist
       .replace(/\s*(official|vevo|records|channel).*$/i, '')
       .trim();
+
+    // 1. Spicy Lyrics (sync'li sözler, otomatik)
+    try {
+      const spicyUrl = new URL('/api/lyrics', window.location.origin);
+      spicyUrl.searchParams.set('title', trackName);
+      spicyUrl.searchParams.set('artist', artistName);
+      if (track.duration) spicyUrl.searchParams.set('duration', String(Math.round(track.duration)));
+      const spicyResponse = await fetch(spicyUrl, { signal: controller.signal });
+      if (spicyResponse.ok) {
+        const spicyData = await spicyResponse.json();
+        if (requestId !== state.lyricRequestId || state.currentTrack?.id !== lyricTrackId) return;
+        if (spicyData?.syncedLyrics) {
+          state.lyricLines = parseSyncedLyrics(spicyData.syncedLyrics);
+          renderLyrics();
+          syncLyrics(getPlaybackTime());
+          return;
+        }
+        if (spicyData?.plainLyrics?.trim()) {
+          content.innerHTML = `<div class="lyrics-plain">${escapeHtml(spicyData.plainLyrics).replace(/\n/g, '<br>')}</div>`;
+          return;
+        }
+      }
+    } catch (spicyError) {
+      // Spicy Lyrics kullanılamıyorsa lrclib'e düş
+    }
+
     const exactUrl = new URL('https://lrclib.net/api/get');
     exactUrl.searchParams.set('track_name', trackName);
     exactUrl.searchParams.set('artist_name', artistName);
@@ -1069,7 +1095,17 @@ async function loadLyricsForTrack(track) {
       return;
     }
 
-    const lyrics = data?.plainLyrics?.trim();
+    let lyrics = data?.plainLyrics?.trim();
+    if (!lyrics) {
+      try {
+        const ovhUrl = `https://api.lyrics.ovh/v1/${encodeURIComponent(artistName)}/${encodeURIComponent(trackName)}`;
+        const ovhResponse = await fetch(ovhUrl, { signal: controller.signal });
+        if (ovhResponse.ok) {
+          const ovhData = await ovhResponse.json();
+          lyrics = (ovhData?.lyrics || '').trim();
+        }
+      } catch (ovhError) { /* yedek kaynak da yoksa boş kalır */ }
+    }
     content.innerHTML = lyrics
       ? `<div class="lyrics-plain">${escapeHtml(lyrics).replace(/\n/g, '<br>')}</div><div class="lyrics-note">Bu parça için zaman kodlu söz bulunamadı.</div>`
       : '<div class="lyrics-empty">Bu parça için söz bulunamadı.</div>';
@@ -1878,7 +1914,101 @@ async function initApp() {
   if (isTvBrowser) setTimeout(() => focusFirstTvElement('home'), 0);
   updateLikedCountDisplay();
   applyVolumeSettings();
+  startEzanWatcher();
 }
+// ── EZAN (İSTANBUL NAMAZ VAKİTLERİ) BİLDİRİMİ ──
+const EZAN_PRAYERS = [
+  { key: 'Fajr', label: 'İmsak' },
+  { key: 'Dhuhr', label: 'Öğle' },
+  { key: 'Asr', label: 'İkindi' },
+  { key: 'Maghrib', label: 'Akşam' },
+  { key: 'Isha', label: 'Yatsı' },
+];
+let ezanTimings = null;
+let ezanDateKey = '';
+let ezanNotified = new Set();
+
+function ezanTodayKey() {
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  return `${dd}-${mm}-${now.getFullYear()}`;
+}
+
+async function loadEzanTimings() {
+  const key = ezanTodayKey();
+  if (ezanTimings && ezanDateKey === key) return ezanTimings;
+  try {
+    const url = `https://api.aladhan.com/v1/timings/${key}?latitude=41.0082&longitude=28.9784&method=13`;
+    const response = await fetch(url);
+    const data = await response.json();
+    if (data?.data?.timings) {
+      ezanTimings = data.data.timings;
+      ezanDateKey = key;
+      try {
+        ezanNotified = new Set(JSON.parse(localStorage.getItem(`spoflix_ezan_${key}`) || '[]'));
+      } catch (e) { ezanNotified = new Set(); }
+      return ezanTimings;
+    }
+  } catch (error) {
+    console.warn('Ezan vakitleri alınamadı:', error);
+  }
+  return null;
+}
+
+function showEzanNotification(prayerLabel) {
+  let box = document.getElementById('ezanNotification');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'ezanNotification';
+    box.className = 'ezan-notification';
+    box.innerHTML = `
+      <span class="ezan-icon">🕌</span>
+      <div class="ezan-text"><strong>Ezan Vakti</strong><span id="ezanPrayerName"></span></div>
+      <button type="button" class="ezan-close" onclick="document.getElementById('ezanNotification').classList.remove('show')" aria-label="Kapat">✕</button>`;
+    document.body.appendChild(box);
+  }
+  const nameEl = document.getElementById('ezanPrayerName');
+  if (nameEl) nameEl.textContent = `${prayerLabel} ezanı okundu`;
+  box.classList.add('show');
+  clearTimeout(box._hideTimer);
+  box._hideTimer = setTimeout(() => box.classList.remove('show'), 60000);
+}
+
+function pauseForEzan() {
+  if (state.playbackMode === 'youtube' && ytPlayerReady && ytPlayer?.pauseVideo) ytPlayer.pauseVideo();
+  else if (audio && !audio.paused) audio.pause();
+  state.isPlaying = false;
+  updatePlayerUI();
+  updatePlayingStates();
+}
+
+async function checkEzanTime() {
+  const timings = await loadEzanTimings();
+  if (!timings) return;
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  for (const prayer of EZAN_PRAYERS) {
+    const raw = String(timings[prayer.key] || '');
+    const match = /^(\d{1,2}):(\d{2})/.exec(raw);
+    if (!match) continue;
+    const prayerMinutes = Number(match[1]) * 60 + Number(match[2]);
+    if (nowMinutes >= prayerMinutes && nowMinutes < prayerMinutes + 15 && !ezanNotified.has(prayer.key)) {
+      ezanNotified.add(prayer.key);
+      try {
+        localStorage.setItem(`spoflix_ezan_${ezanDateKey}`, JSON.stringify([...ezanNotified]));
+      } catch (e) { /* yoksay */ }
+      showEzanNotification(prayer.label);
+      pauseForEzan();
+    }
+  }
+}
+
+function startEzanWatcher() {
+  checkEzanTime();
+  setInterval(checkEzanTime, 30000);
+}
+
 document.addEventListener('keydown',(e)=>{
   if (handleTvRemoteKey(e)) return;
   if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA') return;

@@ -3777,3 +3777,62 @@ body.tv-mode .toast.tv-playback-error {
     display: none;
   }
 }
+
+/* ── EZAN BİLDİRİMİ (sağ üst) ── */
+.ezan-notification {
+  position: fixed;
+  top: 70px;
+  right: 20px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0f766e, #115e59);
+  color: #fff;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+  transform: translateX(120%);
+  opacity: 0;
+  transition: transform 0.35s ease, opacity 0.35s ease;
+  pointer-events: auto;
+  max-width: 320px;
+}
+
+.ezan-notification.show {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+.ezan-notification .ezan-icon {
+  font-size: 26px;
+}
+
+.ezan-notification .ezan-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.ezan-notification .ezan-text strong {
+  font-size: 14px;
+}
+
+.ezan-notification .ezan-text span {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.ezan-notification .ezan-close {
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+  opacity: 0.7;
+  padding: 4px;
+}
+
+.ezan-notification .ezan-close:hover {
+  opacity: 1;
+}

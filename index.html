@@ -5,7 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SpoFlix - Müzik Dinle</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261223-samsungtv1"></head>
+    <script>
+        // Tizen 3.0 (Chromium M47): CSS custom properties, CSS Grid ve modern
+        // JS API'leri yok — TV tarayıcılarına polyfill + çözülmüş stiller ver.
+        var isTvUA = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(navigator.userAgent || '');
+        if (isTvUA) {
+            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-m47">');
+        } else {
+            document.write('<link rel="stylesheet" href="style.css?v=20261224-m47">');
+        }
+    </script>
+</head>
 <body>
 
     <div class="app-container">
@@ -383,7 +393,12 @@
                 var userAgent = navigator.userAgent || '';
                 var isTvBrowser = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(userAgent);
                 var appScript = document.createElement('script');
-                appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-spicy-ezan' : 'app.js?v=20261224-spicy-ezan';
+                if (isTvBrowser) {
+                    var polyfillScript = document.createElement('script');
+                    polyfillScript.src = 'tv-polyfills.js?v=20261224-m47';
+                    document.body.appendChild(polyfillScript);
+                }
+                appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-m47' : 'app.js?v=20261224-m47';
                 document.body.appendChild(appScript);
             }());
         </script>

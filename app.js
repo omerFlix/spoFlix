@@ -1010,8 +1010,10 @@ async function loadLyricsForTrack(track) {
   cancelAnimationFrame(lyricsAnimationFrame);
   state.lyricTrackId = lyricTrackId;
   state.activeLyricIndex = -1;
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 12000);
+  // AbortController yoksa (Tizen 3.0 / Chromium M47) sinyalsiz devam et.
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const signal = controller ? controller.signal : undefined;
+  const timeoutId = setTimeout(() => { if (controller) controller.abort(); }, 12000);
   try {
     const trackName = String(track.name || '').replace(/\s*\|.*$/i, '').replace(/\s*[-–]\s*(official|music video|audio).*$/i, '').trim();
     const artistName = String(track.artist || '').replace(/\s*(official|vevo|records|channel).*$/i, '').trim();
@@ -1026,7 +1028,7 @@ async function loadLyricsForTrack(track) {
     proxyUrl.searchParams.set('al', track.album || '');
     proxyUrl.searchParams.set('d', String(Math.max(0, Math.round(Number(track.duration) || 0))));
     if (track.youtubeId) proxyUrl.searchParams.set('videoId', track.youtubeId);
-    const response = await fetch(proxyUrl, { signal: controller.signal });
+    const response = await fetch(proxyUrl, signal ? { signal } : undefined);
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) throw new Error(data?.error || 'Şarkı sözleri servisine ulaşılamadı.');
 
@@ -1056,10 +1058,17 @@ async function loadLyricsForTrack(track) {
     if (requestId !== state.lyricRequestId || state.currentTrack?.id !== lyricTrackId) return;
     if (state.lyricLines.length) {
       state.rawLyricsForAnimation = rawLyricsForAnimation;
-      const enhanced = rawLyricsForAnimation ? await renderBraccatoLyrics(rawLyricsForAnimation, requestId) : false;
+      // Tizen 3.0 (M47): customElements ve remote import() yok — klasik
+      // senkronize söz görünümüne düş.
+      const enhanced = !isTvBrowser && rawLyricsForAnimation ? await renderBraccatoLyrics(rawLyricsForAnimation, requestId) : false;
       if (requestId !== state.lyricRequestId || state.currentTrack?.id !== lyricTrackId) return;
       if (!enhanced) {
-        content.innerHTML = '<div class="lyrics-empty">Animasyonlu şarkı sözleri yüklenemedi. Konsolda Braccato hatası bulunabilir.</div>';
+        if (isTvBrowser) {
+          renderLyrics();
+          syncLyrics(getPlaybackTime());
+        } else {
+          content.innerHTML = '<div class="lyrics-empty">Animasyonlu şarkı sözleri yüklenemedi. Konsolda Braccato hatası bulunabilir.</div>';
+        }
       }
     }
     if (credit) content.insertAdjacentHTML('beforeend', credit);
@@ -1124,16 +1133,28 @@ function findMatchingLyrics(results, trackName, artistName) {
     .filter(candidate => candidate.score >= 2)
     .sort((a, b) => b.score - a.score)[0]?.item || null;
 }
+// Tizen 3.0 (Chromium M47) parse-safe dynamic import: keeps `import()`
+// out of the source so the TV bundle stays syntactically valid there.
+const dynamicImport = (specifier) => new Function('s', 'return import(s)')(specifier);
+
 function parseSyncedLyrics(rawLyrics) {
-  return rawLyrics.split('\n').flatMap((line) => {
-    const matches = [...line.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)];
+  const stampRe = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+  const lines = [];
+  String(rawLyrics || '').split('\n').forEach((line) => {
+    const matches = [];
+    let match;
+    stampRe.lastIndex = 0;
+    while ((match = stampRe.exec(line)) !== null) matches.push(match);
     const text = line.replace(/\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]/g, '').trim();
-    if (!text) return [];
-    return matches.map((match) => ({
-      time: Number(match[1]) * 60 + Number(match[2]) + Number(`0.${match[3] || '0'}`),
-      text,
-    }));
-  }).sort((a, b) => a.time - b.time);
+    if (!text) return;
+    matches.forEach((m) => {
+      lines.push({
+        time: Number(m[1]) * 60 + Number(m[2]) + Number(`0.${m[3] || '0'}`),
+        text,
+      });
+    });
+  });
+  return lines.sort((a, b) => a.time - b.time);
 }
 async function loadBraccatoStyles() {
   const base = 'https://cdn.jsdelivr.net/npm/@braccato/core@1.22.0/dist/styles/';
@@ -1158,8 +1179,8 @@ async function loadBraccatoStyles() {
 async function loadBraccatoModules() {
   if (!braccatoModulesPromise) {
     braccatoModulesPromise = Promise.all([
-      import('https://esm.sh/@braccato/core@1.22.0/element'),
-      import('https://esm.sh/@braccato/parsers@0.4.3'),
+      dynamicImport('https://esm.sh/@braccato/core@1.22.0/element'),
+      dynamicImport('https://esm.sh/@braccato/parsers@0.4.3'),
       loadBraccatoStyles()
     ]).then(([, parsers]) => {
       if (!customElements.get('braccato-lyrics')) {
@@ -1338,11 +1359,6 @@ function stopVolumeDrag() {
   window.removeEventListener('touchmove', handleVolumeDrag);
   window.removeEventListener('touchend', stopVolumeDrag);
 }
-function updateVolumeIcon() {
-  document.getElementById('iconVolumeHigh').style.display = state.isMuted ? 'none' : 'block';
-  document.getElementById('iconVolumeMuted').style.display = state.isMuted ? 'block' : 'none';
-}
-
 // ── Progress Bar ──
 function startSeek(e) {
   state.isSeeking = true;
@@ -1479,7 +1495,8 @@ function formatTime(s) { if(!s||isNaN(s)) return '0:00'; const m=Math.floor(s/60
 function escapeHtml(s) { if(!s) return ''; const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
 function createHeroParticles() { const c=document.getElementById('heroParticles'); if(!c) return; c.innerHTML=''; for(let i=0;i<20;i++){ const p=document.createElement('div'); p.className='hero-particle'; p.style.left=Math.random()*100+'%'; p.style.top=Math.random()*100+'%'; p.style.animationDelay=Math.random()*6+'s'; p.style.animationDuration=(4+Math.random()*4)+'s'; p.style.width=(2+Math.random()*4)+'px'; p.style.height=p.style.width; c.appendChild(p); } }
 function applyTheme(themeName = 'dark') {
-  const theme = themeName === 'light' ? 'light' : 'dark';
+  // Tizen 3.0 CSS'i değişkenleri çözemediği için TV'de koyu tema sabit.
+  const theme = isTvBrowser ? 'dark' : (themeName === 'light' ? 'light' : 'dark');
   document.body.classList.toggle('theme-light', theme === 'light');
   document.body.dataset.theme = theme;
   localStorage.setItem('spoflix_theme', theme);

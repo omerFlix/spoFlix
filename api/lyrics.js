@@ -27,7 +27,38 @@ async function fetchJson(url, headers = {}, timeout = 9000) {
     return { response, data, raw };
   } finally { clearTimeout(timer); }
 }
-async function lrclib(track, artist, duration) {
+function cleanTrackMeta(rawTrack, rawArtist) {
+  let track = String(rawTrack || '').trim();
+  let artist = String(rawArtist || '').replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim();
+
+  // Remove YouTube suffixes/tags after | or in brackets/parens
+  track = track
+    .split(/\s*\|\s*/)[0]
+    .replace(/\((?:official|music|dance|lyric|lyrics|audio|video|visualizer|live|mv|hd|4k|tiktok|slowed|reverb|sped up|nightcore|remastered|remix|prod\.|feat\.|ft\.)[^)]*\)/gi, ' ')
+    .replace(/\[(?:official|music|dance|lyric|lyrics|audio|video|visualizer|live|mv|hd|4k|tiktok|slowed|reverb|sped up|nightcore|remastered|remix|prod\.|feat\.|ft\.|iphone[^\]]*)[^\]]*\]/gi, ' ')
+    .replace(/\b(?:official\s+(?:music\s+|dance\s+|lyric\s+)?video|official\s+audio|lyric\s+video|lyrics|visualizer|hd|4k)\b/gi, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  // If title is "Artist - Song", extract real artist & clean song title
+  const dashMatch = /^([^-–—]{2,40})\s*[-–—]\s*(.+)$/.exec(track);
+  if (dashMatch) {
+    const left = dashMatch[1].trim();
+    const right = dashMatch[2].trim();
+    if (right.length >= 2) {
+      if (!artist || norm(artist) === norm(left) || /youtube|channel|music|official/i.test(artist)) {
+        artist = left;
+      }
+      track = right;
+    }
+  }
+  return { track: track || String(rawTrack || '').trim(), artist };
+}
+
+async function lrclib(rawTrack, rawArtist, duration) {
+  const cleaned = cleanTrackMeta(rawTrack, rawArtist);
+  const track = cleaned.track;
+  const artist = cleaned.artist;
   const exact = new URL('https://lrclib.net/api/get');
   exact.searchParams.set('track_name', track);
   exact.searchParams.set('artist_name', artist);
@@ -41,8 +72,17 @@ async function lrclib(track, artist, duration) {
   if (!result.response.ok || !Array.isArray(result.data)) return null;
   const ranked = result.data.map(item => ({ item, score: scoreMatch(item, track, artist) }))
     .sort((a, b) => b.score - a.score);
-  // Never return a loosely related first result: wrong lyrics are worse than no lyrics.
-  return ranked[0]?.score >= 8 ? ranked[0].item : null;
+  if (ranked[0]?.score >= 7) return ranked[0].item;
+  // Fallback: free-text search with cleaned track + artist
+  const qUrl = new URL('https://lrclib.net/api/search');
+  qUrl.searchParams.set('q', `${artist} ${track}`.trim());
+  const qRes = await fetchJson(qUrl);
+  if (qRes.response.ok && Array.isArray(qRes.data)) {
+    const qRanked = qRes.data.map(item => ({ item, score: scoreMatch(item, track, artist) }))
+      .sort((a, b) => b.score - a.score);
+    if (qRanked[0]?.score >= 5) return qRanked[0].item;
+  }
+  return null;
 }
 function lrcTimestamp(seconds) {
   const total = Math.max(0, Number(seconds) || 0);

@@ -1301,6 +1301,8 @@ function seekPlaybackTo(seconds) {
 function renderLyrics() {
   cancelAnimationFrame(lyricsAnimationFrame);
   const content = document.getElementById('lyricsContent');
+  const syncEl = document.querySelector('#lyricsPanel .lyrics-sync-status');
+  if (syncEl) syncEl.textContent = (state.lyricLines && state.lyricLines.length) ? 'Canlı senkron' : 'Söz bulunamadı';
   if (!content) return;
   content.innerHTML = state.lyricLines.map((line, index) =>
     `<button class="lyric-line" data-lyric-index="${index}" onclick="seekToLyric(${line.time})">${escapeHtml(line.text)}</button>`
@@ -1719,7 +1721,9 @@ function setSleepTimer(minutes) {
     else audio.pause();
     state.isPlaying = false;
     updatePlayerUI();
-    updatePlayingStates();
+    const _pr = document.getElementById('playerRoot');
+  if (_pr) _pr.classList.toggle('is-playing', Boolean(state.isPlaying));
+  updatePlayingStates();
   if (typeof syncLikedPlayButton === 'function') syncLikedPlayButton();
   if (typeof renderQueuePanel === 'function' && document.getElementById('queuePanel')?.classList.contains('open')) renderQueuePanel();
     updateSleepTimerStatus();

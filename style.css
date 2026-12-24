@@ -1786,3 +1786,136 @@ body.tv-mode *:focus {
 }
 
 .volume-badge.is-boosted { color: var(--accent); font-weight: 800; }
+
+
+/* ==========================================================================
+   Compact Rounded Floating Glass Player Dock (GitHub Modern Style)
+   ========================================================================== */
+@keyframes dockRise {
+  from { opacity: 0; transform: translate(-50%, 22px) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@keyframes vinylSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes playPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 0, 51, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(255, 0, 51, 0); }
+}
+
+.player {
+  left: 50%;
+  right: auto;
+  bottom: 14px;
+  transform: translateX(-50%);
+  width: min(980px, calc(100vw - 32px));
+  height: 62px;
+  padding: 0 18px;
+  gap: 12px;
+  border-radius: 9999px;
+  background: rgba(16, 16, 20, 0.84);
+  backdrop-filter: blur(28px) saturate(170%);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: dockRise 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.player:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+body.light-theme .player {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(0, 0, 0, 0.12);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.14);
+}
+
+.player .progress-top-wrap {
+  top: -5px;
+  left: 28px;
+  right: 28px;
+  height: 10px;
+}
+
+.player .progress-bar {
+  height: 3px;
+  border-radius: 9999px;
+  overflow: visible;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.player .progress-fill {
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #ff0033, #ff4d6d);
+}
+
+.player-art {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.player.is-playing .player-art {
+  border-color: rgba(255, 0, 51, 0.75);
+  animation: playPulse 2.4s ease-in-out infinite;
+}
+
+.player.is-playing .player-art img {
+  animation: vinylSpin 14s linear infinite;
+}
+
+.player-track { font-size: 13px; }
+.player-artist { font-size: 11px; }
+
+.play-btn {
+  width: 38px;
+  height: 38px;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+.play-btn:hover {
+  transform: scale(1.09);
+  box-shadow: 0 6px 18px rgba(255, 255, 255, 0.22);
+}
+.play-btn:active { transform: scale(0.92); }
+
+.control-btn {
+  width: 32px;
+  height: 32px;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.14s ease;
+}
+.control-btn:active { transform: scale(0.9); }
+
+.volume-container { width: 72px; }
+
+@media (max-width: 768px) {
+  .player {
+    bottom: 70px;
+    width: calc(100vw - 18px);
+    height: 58px;
+    padding: 0 12px;
+    border-radius: 22px;
+  }
+  .player .progress-top-wrap {
+    left: 18px;
+    right: 18px;
+  }
+}
+
+/* Drawer dock pozisyonu yeni yüzen kapsüle göre */
+.side-drawer {
+  bottom: 92px;
+}
+.toast {
+  bottom: 92px;
+}
+@media (max-width: 768px) {
+  .toast { bottom: 140px; }
+}

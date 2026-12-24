@@ -10,9 +10,9 @@
         // JS API'leri yok — TV tarayıcılarına polyfill + çözülmüş stiller ver.
         var isTvUA = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(navigator.userAgent || '');
         if (isTvUA) {
-            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-listfix">');
+            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-redesign">');
         } else {
-            document.write('<link rel="stylesheet" href="style.css?v=20261224-listfix">');
+            document.write('<link rel="stylesheet" href="style.css?v=20261224-redesign">');
         }
     </script>
 </head>
@@ -194,7 +194,7 @@
         </main>
     </div>
 
-    <footer id="playerRoot" class="player player-hidden" style="display:none !important;">
+    <footer id="playerRoot" class="player player-hidden">
         <div class="player-left">
             <div id="playerArt" class="player-art">
                 <img id="playerArtImg" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23242438' width='100' height='100'/><text y='60' x='30' font-size='40'>🎵</text></svg>" alt="">
@@ -249,7 +249,7 @@
                     <div id="volumeFill" class="progress-fill" style="width: 80%;"></div>
                 </div>
             </div>
-            <span id="volumeBadge" class="volume-badge">80%</span>
+            <span id="volumeBadge" class="volume-badge" onclick="toggleBoost()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')toggleBoost()">80%</span>
             <button id="lyricsBtn" class="control-btn lyrics-btn" onclick="toggleLyrics()" title="Şarkı sözlerini göster" aria-label="Şarkı sözlerini göster">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 0 0-9 9c0 2.5 1 4.8 2.7 6.5L4 21l2.5-1.5A9 9 0 1 0 12 3zm-1.5 8.5h3m-3 3h6"/></svg>
             </button>
@@ -285,9 +285,9 @@
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z"/></svg>
             Kitaplık
         </button>
-        <button class="mobile-nav-item" data-view="upload" onclick="navigateTo('upload')">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
-            Ortak Klasör
+        <button class="mobile-nav-item" data-view="liked" onclick="navigateTo('liked')">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+            Beğenilenler
         </button>
     </div>
 
@@ -395,10 +395,10 @@
                 var appScript = document.createElement('script');
                 if (isTvBrowser) {
                     var polyfillScript = document.createElement('script');
-                    polyfillScript.src = 'tv-polyfills.js?v=20261224-listfix';
+                    polyfillScript.src = 'tv-polyfills.js?v=20261224-redesign';
                     document.body.appendChild(polyfillScript);
                 }
-                appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-listfix' : 'app.js?v=20261224-listfix';
+                appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-redesign' : 'app.js?v=20261224-redesign';
                 document.body.appendChild(appScript);
             }());
         </script>

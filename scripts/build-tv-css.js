@@ -167,6 +167,50 @@ body.tv-mode .section-title { font-size: 25px; }
 /* flex gap is unsupported on M47: give grid-converted children breathing room */
 .genre-grid > *, .tracks-grid > *, .grid-container > *,
 .yt-trend-cards > *, .tv-trend-cards > * { margin: 8px; }
+
+/* Inner flex containers: gap unsupported -> margins on children */
+.player .player-left > *, .player .player-right > *,
+.player .player-controls > *, .player .progress-container > *,
+.player .volume-container > *,
+.header .header-actions > *, .header .header-leading > *,
+.header-search > *,
+.action-bar > *, .playlist-banner > *, .playlist-info > *,
+.lyrics-tools > *, .yt-trend-card-meta > *, .track-list-actions > *,
+.settings-mode-btns > *, .settings-theme-buttons > *,
+.account-actions > *, .profile-menu > *, .header-audio-modes-menu > *,
+.mobile-nav > *, .equalizer > *, .search-loader-equalizer > * {
+  margin-left: 4px;
+  margin-right: 4px;
+}
+.player .player-left > *:first-child, .player .player-right > *:first-child,
+.player .player-controls > *:first-child, .player .progress-container > *:first-child,
+.header .header-actions > *:first-child, .header .header-leading > *:first-child,
+.header-search > *:first-child, .action-bar > *:first-child,
+.playlist-banner > *:first-child, .lyrics-tools > *:first-child,
+.yt-trend-card-meta > *:first-child, .track-list-actions > *:first-child,
+.settings-mode-btns > *:first-child, .settings-theme-buttons > *:first-child,
+.account-actions > *:first-child, .profile-menu > *:first-child,
+.header-audio-modes-menu > *:first-child, .mobile-nav > *:first-child,
+.equalizer > *:first-child, .search-loader-equalizer > *:first-child {
+  margin-left: 0;
+}
+.player .player-left > *:last-child, .player .player-right > *:last-child,
+.player .player-controls > *:last-child, .player .progress-container > *:last-child,
+.header .header-actions > *:last-child, .header .header-leading > *:last-child,
+.header-search > *:last-child, .action-bar > *:last-child,
+.playlist-banner > *:last-child, .lyrics-tools > *:last-child,
+.yt-trend-card-meta > *:last-child, .track-list-actions > *:last-child,
+.settings-mode-btns > *:last-child, .settings-theme-buttons > *:last-child,
+.account-actions > *:last-child, .profile-menu > *:last-child,
+.header-audio-modes-menu > *:last-child, .mobile-nav > *:last-child,
+.equalizer > *:last-child, .search-loader-equalizer > *:last-child {
+  margin-right: 0;
+}
+
+/* Modern CSS ignored by M47: safe literal fallbacks */
+.hero-title { font-size: 44px; }
+.playlist-title { font-size: 38px; }
+.track-card-art, .skeleton-art { height: 0; padding-bottom: 100%; }
 `;
 
 fs.writeFileSync(path.join(root, 'style-tv.css'), css + tvFallback, 'utf8');

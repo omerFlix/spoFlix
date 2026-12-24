@@ -944,12 +944,20 @@ function renderSkeletonCards(c) { return Array(c).fill('').map(()=>'<div class="
 // ── Playback ──
 function updatePlayerUI() {
   const player = document.querySelector('.player');
+  const mobileNav = document.querySelector('.mobile-nav');
   const t=state.currentTrack;
-  if (!t) { player?.classList.add('player-hidden'); player?.style.removeProperty('display'); return; }
+  if (!t) {
+    player?.classList.add('player-hidden');
+    player?.style.removeProperty('display');
+    mobileNav?.classList.remove('player-visible');
+    return;
+  }
   player?.classList.remove('player-hidden');
   player?.style.removeProperty('display');
-  document.getElementById('playerTrackName').textContent=t.name;
-  document.getElementById('playerTrackArtist').textContent=t.artist;
+  if (player && player.style.display === 'none') player.style.display = '';
+  mobileNav?.classList.add('player-visible');
+  document.getElementById('playerTrackName').textContent=t.name||'Bilinmeyen Şarkı';
+  document.getElementById('playerTrackArtist').textContent=t.artist||'Bilinmeyen Sanatçı';
   const ai=document.getElementById('playerArtImg'); ai.src=t.artworkSmall||t.artwork; ai.onerror=function(){this.src=getDefaultArtwork();};
   document.getElementById('playerArt').classList.toggle('playing',state.isPlaying);
   document.getElementById('iconPlay').style.display=state.isPlaying?'none':'block';
@@ -2427,7 +2435,7 @@ function updateVolumeFromEvent(e) {
   const ratio = Math.max(0, Math.min(1.0, (cx - rect.left) / rect.width));
   
   initAudioEngine();
-  state.volume = ratio * (state.playbackMode === 'youtube' ? 1 : 3); 
+  state.volume = ratio * (state.playbackMode === 'youtube' ? 1 : 2); 
   state.isMuted = false; 
   applyVolumeSettings();
 }
@@ -2436,6 +2444,23 @@ function toggleMute() {
   initAudioEngine();
   state.isMuted = !state.isMuted;
   applyVolumeSettings();
+}
+
+// Hızlı %200 boost: ses rozetine tıklayınca tam gain'e geçer, tekrar basınca %80'e döner.
+function toggleBoost() {
+  initAudioEngine();
+  const maxVolume = state.playbackMode === 'youtube' ? 1 : 2;
+  if (state.playbackMode === 'youtube') {
+    showToast('YouTube parçalarında ses %100 ile sınırlıdır.');
+    return;
+  }
+  if (state.volume >= maxVolume - 0.01) {
+    setSettingsVolume(80);
+    showToast('Ses %80\'e döndürüldü.');
+  } else {
+    setSettingsVolume(maxVolume * 100);
+    showToast('BOOST aktif — gerçek çıkış %200.');
+  }
 }
 
 function updateVolumeIcon() {
@@ -2453,8 +2478,10 @@ function updateVolumeUI() {
   const visualMax = state.playbackMode === 'youtube' ? 1 : 2;
   if (fill) fill.style.width = state.isMuted ? '0%' : `${Math.min(100, basePct / visualMax)}%`;
   if (badge) {
-    badge.textContent = state.isMuted ? 'MUTE' : `${basePct}%`;
-    badge.classList.remove('boosted');
+    const boosted = !state.isMuted && state.playbackMode !== 'youtube' && state.volume >= 1.95;
+    badge.textContent = state.isMuted ? 'MUTE' : boosted ? 'BOOST' : `${basePct}%`;
+    badge.classList.toggle('boosted', boosted);
+    badge.title = 'Ses seviyesini %200 yap / %80\'e dön (tıkla)';
   }
   updateVolumeIcon();
   syncSettingsUI();

@@ -209,8 +209,8 @@ function applyAudioModeSettings() {
 function applyVolumeSettings() {
   initAudioEngine();
   const isYouTube = state.playbackMode === 'youtube';
-  const maxVolume = isYouTube ? 1 : 2;
-  if (isYouTube && state.volume > 1) state.volume = 1;
+  const maxVolume = 1;
+  if (state.volume > 1) state.volume = 1;
   const effectiveGain = state.isMuted ? 0 : Math.min(maxVolume, Math.max(0, state.volume));
 
   // HTML5 kaynaklarında GainNode gerçek çıkış seviyesini uygular; YouTube iframe'i bu zincire bağlanamaz.
@@ -866,14 +866,14 @@ function renderYouTubeTrendingList(tracks) {
       const likeFill = isLiked ? 'currentColor' : 'none';
       const safeId = String(track.id).replace(/[^\w-]/g, '');
       const artwork = escapeHtml(track.artwork || track.artworkSmall || getDefaultArtwork());
-      return `<div class="yt-trend-card ${isPlaying ? 'playing' : ''}" onclick="playFromContext('youtubeTrending', ${index})" data-track-id="${safeId}">
+      return `<div class="yt-trend-card ${isPlaying ? 'playing' : ''}" onclick="playFromContext('youtubeTrending', ${index})" oncontextmenu="openTrackContextMenu(event, '${safeId}')" data-track-id="${safeId}">
         <div class="yt-trend-card-art">
           <img src="${artwork}" alt="${escapeHtml(track.name)}" loading="lazy" onerror="this.src=getDefaultArtwork()">
           <div class="yt-trend-card-rank">${index + 1}</div>
-          <button class="yt-trend-card-play" onclick="event.stopPropagation();playFromContext('youtubeTrending', ${index})">
+          <button class="yt-trend-card-play" onclick="event.stopPropagation();playFromContext('youtubeTrending', ${index})" aria-label="Oynat">
             ${isPlaying
-              ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>'
-              : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'}
+              ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"/></svg>'
+              : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z"/></svg>'}
           </button>
         </div>
         <div class="yt-trend-card-body">
@@ -884,9 +884,14 @@ function renderYouTubeTrendingList(tracks) {
             ${track.duration ? `<span class="yt-trend-dur">${formatTime(track.duration)}</span>` : ''}
           </div>
         </div>
-        <button class="yt-trend-card-like ${isLiked ? 'liked' : ''}" onclick="event.stopPropagation();toggleLikeById('${safeId}')" title="Begen">
-          <svg viewBox="0 0 24 24" fill="${likeFill}" stroke="currentColor" stroke-width="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-        </button>
+        <div class="yt-trend-card-actions">
+          <button class="yt-trend-card-like ${isLiked ? 'liked' : ''}" onclick="event.stopPropagation();toggleLikeById('${safeId}')" title="${isLiked ? 'Beğenilenlerden çıkar' : 'Beğen'}" aria-label="Beğen">
+            <svg viewBox="0 0 24 24" fill="${likeFill}" stroke="currentColor" stroke-width="2"><path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </button>
+          <button class="track-more-btn" onclick="event.stopPropagation();openTrackContextMenu(event, '${safeId}')" title="Diğer seçenekler" aria-label="Diğer seçenekler">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+          </button>
+        </div>
       </div>`;
     }).join('')}
   </div>`;
@@ -902,18 +907,21 @@ function renderTrackListItem(track, index, context = 'playlist') {
   const artwork = escapeHtml(track.artworkSmall || track.artwork || getDefaultArtwork());
   const likeFill = isLiked ? 'currentColor' : 'none';
 
-  return `<div class="track-list-item ${isPlaying ? 'playing' : ''}" onclick="playFromContext('${context}', ${index})" data-track-id="${trackId}">
-    <div><span class="track-list-number">${index + 1}</span><span class="track-list-play-icon">${playIndicator}</span></div>
+  return `<div class="track-list-item ${isPlaying ? 'playing' : ''}" onclick="playFromContext('${context}', ${index})" oncontextmenu="openTrackContextMenu(event, '${trackId}')" data-track-id="${trackId}">
+    <div class="track-list-index-cell"><span class="track-list-number">${index + 1}</span><span class="track-list-play-icon">${playIndicator}</span></div>
     <div class="track-list-info">
       <div class="track-list-art"><img src="${artwork}" alt="" loading="lazy" onerror="this.src=getDefaultArtwork()"></div>
       <div class="track-list-text"><div class="track-list-name">${escapeHtml(track.name || 'Bilinmeyen Şarkı')}</div><div class="track-list-artist">${escapeHtml(track.artist || 'Bilinmeyen Sanatçı')}</div></div>
     </div>
     <div class="track-list-album">${escapeHtml(track.album || '')}</div>
     <div class="track-list-actions">
-      <button class="track-like-btn ${isLiked ? 'liked' : ''}" onclick="event.stopPropagation();toggleLikeById('${trackId}')" title="Beğen" aria-label="${isLiked ? 'Beğenilenlerden çıkar' : 'Beğen'}">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="${likeFill}" stroke="currentColor" stroke-width="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+      <button class="track-like-btn ${isLiked ? 'liked' : ''}" onclick="event.stopPropagation();toggleLikeById('${trackId}')" title="${isLiked ? 'Beğenilenlerden çıkar' : 'Beğen'}" aria-label="${isLiked ? 'Beğenilenlerden çıkar' : 'Beğen'}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="${likeFill}" stroke="currentColor" stroke-width="2"><path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
       </button>
       <span class="track-list-duration">${duration}</span>
+      <button class="track-more-btn" onclick="event.stopPropagation();openTrackContextMenu(event, '${trackId}')" title="Diğer seçenekler" aria-label="Diğer seçenekler">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+      </button>
     </div>
   </div>`;
 }
@@ -944,20 +952,12 @@ function renderSkeletonCards(c) { return Array(c).fill('').map(()=>'<div class="
 // ── Playback ──
 function updatePlayerUI() {
   const player = document.querySelector('.player');
-  const mobileNav = document.querySelector('.mobile-nav');
   const t=state.currentTrack;
-  if (!t) {
-    player?.classList.add('player-hidden');
-    player?.style.removeProperty('display');
-    mobileNav?.classList.remove('player-visible');
-    return;
-  }
+  if (!t) { player?.classList.add('player-hidden'); player?.style.removeProperty('display'); return; }
   player?.classList.remove('player-hidden');
   player?.style.removeProperty('display');
-  if (player && player.style.display === 'none') player.style.display = '';
-  mobileNav?.classList.add('player-visible');
-  document.getElementById('playerTrackName').textContent=t.name||'Bilinmeyen Şarkı';
-  document.getElementById('playerTrackArtist').textContent=t.artist||'Bilinmeyen Sanatçı';
+  document.getElementById('playerTrackName').textContent=t.name;
+  document.getElementById('playerTrackArtist').textContent=t.artist;
   const ai=document.getElementById('playerArtImg'); ai.src=t.artworkSmall||t.artwork; ai.onerror=function(){this.src=getDefaultArtwork();};
   document.getElementById('playerArt').classList.toggle('playing',state.isPlaying);
   document.getElementById('iconPlay').style.display=state.isPlaying?'none':'block';
@@ -1410,7 +1410,7 @@ audio.addEventListener('canplay', () => { state.audioReady = true; });
 
 // Mobilde arka planda kesintisiz geçiş: setTimeout olmadan anında sonraki şarkıya geç
 audio.addEventListener('ended', () => {
-  if (state.playbackMode !== 'audio') return;
+  if (state.playbackMode !== 'audio' || !state.currentTrack?.previewUrl) return;
   if (state.repeatMode === 2) {
     audio.currentTime = 0;
     audio.play().catch(() => {});
@@ -1421,21 +1421,6 @@ audio.addEventListener('ended', () => {
 });
 
 audio.addEventListener('error', (e) => {
-  const failedTrack = state.currentTrack;
-  // YouTube Music doğrudan akışı başarısız olursa iframe embed'e düş.
-  if (state.playbackMode === 'audio' && failedTrack?.youtubeId &&
-      typeof audio.src === 'string' && audio.src.indexOf('ytmusic=') !== -1) {
-    const failedToken = state.playToken;
-    const failedTrackId = failedTrack.id;
-    console.warn('YouTube Music stream error, falling back to embed:', e);
-    setTimeout(() => {
-      if (failedToken !== state.playToken || state.currentTrack?.id !== failedTrackId) return;
-      if (state.playbackMode === 'audio' && typeof audio.src === 'string' && audio.src.indexOf('ytmusic=') !== -1) {
-        playYouTubeEmbed(failedTrack);
-      }
-    }, 400);
-    return;
-  }
   if (state.playbackMode !== 'audio' || !state.currentTrack?.previewUrl) return;
   const failedToken = state.playToken;
   const failedTrackId = state.currentTrack.id;
@@ -1467,18 +1452,20 @@ function toggleLikeTrack(track) {
 function updateLikeButtons(trackId) {
   const isLiked = state.likedSongs.some(s => String(s.id) === String(trackId));
   const fill = isLiked ? 'currentColor' : 'none';
-  document.querySelectorAll(`[data-track-id="${trackId}"] .track-like-btn, [data-track-id="${trackId}"] .card-like-btn, [data-track-id="${trackId}"] .youtube-trend-like`).forEach(btn => {
+  document.querySelectorAll(`[data-track-id="${trackId}"] .track-like-btn, [data-track-id="${trackId}"] .card-like-btn, [data-track-id="${trackId}"] .yt-trend-card-like, [data-track-id="${trackId}"] .youtube-trend-like`).forEach(btn => {
     btn.classList.toggle('liked', isLiked);
     const svg = btn.querySelector('svg');
     if (svg) svg.setAttribute('fill', fill);
   });
 }
 function renderLikedSongs() {
-  const c=document.getElementById('likedSongsList'),ce=document.getElementById('likedSongsCount'),pb=document.getElementById('playLikedBtn');
+  const c=document.getElementById('likedSongsList'),ce=document.getElementById('likedSongsCount'),pb=document.getElementById('playLikedBtn'),ab=document.getElementById('likedActionBar');
   ce.textContent=`${state.likedSongs.length} şarkı`;
-  if(state.likedSongs.length===0) { pb.style.display='none'; c.innerHTML='<div class="empty-state"><div class="empty-state-icon">❤️</div><h3 class="empty-state-title">Beğendiğin şarkılar burada görünür</h3><p class="empty-state-text">Şarkıları beğenmeye başla, burada toplanacaklar.</p></div>'; return; }
-  pb.style.display='inline-flex';
+  if(state.likedSongs.length===0) { if(pb) pb.classList.add('is-hidden'); if(ab) ab.style.display='none'; c.innerHTML='<div class="empty-state"><div class="empty-state-icon">❤️</div><h3 class="empty-state-title">Beğendiğin şarkılar burada görünür</h3><p class="empty-state-text">Şarkıları beğenmeye başla, burada toplanacaklar.</p></div>'; return; }
+  if(pb) pb.classList.remove('is-hidden');
+  if(ab) ab.style.display='flex';
   c.innerHTML='<div class="track-list"><div class="track-list-header"><span>#</span><span>Başlık</span><span>Albüm</span><span>Süre</span></div>'+state.likedSongs.map((t,i)=>renderTrackListItem(t,i, 'liked')).join('')+'</div>';
+  syncLikedPlayButton();
 }
 function playLikedSongs() { if(state.likedSongs.length>0){ state.queue=[...state.likedSongs]; state.queueIndex=0; playTrack(state.queue[0]); } }
 function updateLikedCountDisplay() { const el=document.getElementById('likedCount'); if(el) el.textContent=`${state.likedSongs.length} şarkı`; }
@@ -1713,6 +1700,8 @@ function setSleepTimer(minutes) {
     state.isPlaying = false;
     updatePlayerUI();
     updatePlayingStates();
+  if (typeof syncLikedPlayButton === 'function') syncLikedPlayButton();
+  if (typeof renderQueuePanel === 'function' && document.getElementById('queuePanel')?.classList.contains('open')) renderQueuePanel();
     updateSleepTimerStatus();
     showToast('Uyku zamanlayıcısı müziği durdurdu.');
   }, duration * 60 * 1000);
@@ -2277,43 +2266,6 @@ function onYtPlayerStateChange(event) {
   }
 }
 
-// YouTube iframe embed oynatma — YouTube Music doğrudan akışı
-// başarısız olduğunda yedek olarak kullanılır (ses %100 ile sınırlı).
-function playYouTubeEmbed(track) {
-  state.playbackMode = 'youtube';
-  document.getElementById("totalTime").textContent = "0:00";
-  document.getElementById("currentTime").textContent = "0:00";
-  document.getElementById("progressFill").style.width = "0%";
-
-  if (!track?.youtubeId) {
-    state.isPlaying = false;
-    showToast('Bu şarkı için YouTube videosu bulunamadı.');
-    updatePlayerUI();
-    updatePlayingStates();
-    return;
-  }
-  if (ytPlayerReady && ytPlayer) {
-    ytPlayer.loadVideoById(track.youtubeId);
-    ytPlayer.unMute();
-    ytPlayer.setVolume(state.isMuted ? 0 : Math.min(100, state.volume * 100));
-    ytPlayer.playVideo();
-    state.isPlaying = true;
-  } else {
-    state.isPlaying = false;
-    pendingYoutubeTrack = track;
-    showToast('YouTube oynatıcı hazırlanıyor...');
-    updatePlayerUI();
-    updatePlayingStates();
-    setTimeout(() => {
-      if (pendingYoutubeTrack?.id === track.id && state.currentTrack?.id === track.id) {
-        pendingYoutubeTrack = null;
-        showToast('YouTube oynatıcı hazır değil. Biraz sonra tekrar dene.');
-        updatePlayerUI();
-      }
-    }, 10000);
-  }
-}
-
 // ── 2. OYNATMA VE KONTROL FONKSİYONLARI ──
 function stopCurrentPlayback() {
   audio.pause();
@@ -2396,29 +2348,40 @@ async function playTrack(track) {
       });
       state.isPlaying = true;
     }
-  } else if (track.youtubeId) {
-    // YouTube Music altyapısı: iframe embed yerine InnerTube (ANDROID istemcisi)
-    // üzerinden çözülen doğrudan ses akışı. Web Audio zincirine bağlandığı için
-    // %200'e kadar gerçek ses artışı, EQ ve nightcore hızı çalışır.
-    // Akış alınamazsa audio 'error' olayı playYouTubeEmbed'e düşürür.
-    state.playbackMode = 'audio';
+  } else if (ytPlayerReady && ytPlayer) {
+    state.playbackMode = 'youtube';
     document.getElementById("totalTime").textContent = "0:00";
     document.getElementById("currentTime").textContent = "0:00";
     document.getElementById("progressFill").style.width = "0%";
-    audio.src = '/api/stream?ytmusic=' + encodeURIComponent(track.youtubeId);
-    audio.currentTime = 0;
-    state.isPlaying = true;
-    audio.play().then(() => {
-      if (myToken !== state.playToken) return;
-      state.isPlaying = true;
-      startAudioMotion();
+    
+    if (!track.youtubeId) {
+      state.isPlaying = false;
+      showToast('Bu şarkı için YouTube videosu bulunamadı.');
       updatePlayerUI();
       updatePlayingStates();
-    }).catch(e => {
-      if (myToken !== state.playToken) return;
-      console.warn('YouTube Music stream play() failed, falling back to embed:', e);
-      playYouTubeEmbed(track);
-    });
+      return;
+    }
+    ytPlayer.loadVideoById(track.youtubeId);
+    ytPlayer.unMute();
+    ytPlayer.setVolume(state.isMuted ? 0 : Math.min(100, state.volume * 100));
+    if (shouldPlay) {
+      ytPlayer.playVideo();
+      state.isPlaying = true;
+    }
+  } else if (track.youtubeId) {
+    state.playbackMode = 'youtube';
+    state.isPlaying = false;
+    pendingYoutubeTrack = track;
+    showToast('YouTube oynatıcı hazırlanıyor...');
+    updatePlayerUI();
+    updatePlayingStates();
+    setTimeout(() => {
+      if (pendingYoutubeTrack?.id === track.id && state.currentTrack?.id === track.id) {
+        pendingYoutubeTrack = null;
+        showToast('YouTube oynatıcı hazır değil. Biraz sonra tekrar dene.');
+        updatePlayerUI();
+      }
+    }, 10000);
   } else {
     state.playbackMode = 'audio';
     state.isPlaying = false;
@@ -2476,7 +2439,7 @@ function updateVolumeFromEvent(e) {
   const ratio = Math.max(0, Math.min(1.0, (cx - rect.left) / rect.width));
   
   initAudioEngine();
-  state.volume = ratio * (state.playbackMode === 'youtube' ? 1 : 2); 
+  state.volume = ratio * (state.playbackMode === 'youtube' ? 1 : 3); 
   state.isMuted = false; 
   applyVolumeSettings();
 }
@@ -2485,23 +2448,6 @@ function toggleMute() {
   initAudioEngine();
   state.isMuted = !state.isMuted;
   applyVolumeSettings();
-}
-
-// Hızlı %200 boost: ses rozetine tıklayınca tam gain'e geçer, tekrar basınca %80'e döner.
-function toggleBoost() {
-  initAudioEngine();
-  const maxVolume = state.playbackMode === 'youtube' ? 1 : 2;
-  if (state.playbackMode === 'youtube') {
-    showToast('YouTube parçalarında ses %100 ile sınırlıdır.');
-    return;
-  }
-  if (state.volume >= maxVolume - 0.01) {
-    setSettingsVolume(80);
-    showToast('Ses %80\'e döndürüldü.');
-  } else {
-    setSettingsVolume(maxVolume * 100);
-    showToast('BOOST aktif — gerçek çıkış %200.');
-  }
 }
 
 function updateVolumeIcon() {
@@ -2519,10 +2465,8 @@ function updateVolumeUI() {
   const visualMax = state.playbackMode === 'youtube' ? 1 : 2;
   if (fill) fill.style.width = state.isMuted ? '0%' : `${Math.min(100, basePct / visualMax)}%`;
   if (badge) {
-    const boosted = !state.isMuted && state.playbackMode !== 'youtube' && state.volume >= 1.95;
-    badge.textContent = state.isMuted ? 'MUTE' : boosted ? 'BOOST' : `${basePct}%`;
-    badge.classList.toggle('boosted', boosted);
-    badge.title = 'Ses seviyesini %200 yap / %80\'e dön (tıkla)';
+    badge.textContent = state.isMuted ? 'MUTE' : `${basePct}%`;
+    badge.classList.remove('boosted');
   }
   updateVolumeIcon();
   syncSettingsUI();
@@ -2559,3 +2503,179 @@ document.addEventListener('visibilitychange', () => {
     }
   }
 });
+
+/* ==========================================================================
+   SpoFlix v2 — Sağ-Tık Menüsü, Sıradakiler (Queue), Karıştır & Sırala
+   ========================================================================== */
+let _ctxTrackId = null;
+const _sortModes = { liked: 0, playlist: 0 };
+const _sortLabels = ['Varsayılan', 'A–Z', 'Süre'];
+
+function findTrackById(id) {
+  const all = [
+    ...(state.youtubeTrendingTracks || []),
+    ...(state.currentPlaylistTracks || []),
+    ...(state.likedSongs || []),
+    ...(state.mySongs || []),
+    ...(state.recentlyPlayed || []),
+    ...(state.queue || [])
+  ];
+  if (state.currentTrack) all.push(state.currentTrack);
+  return all.find(t => t && String(t.id) === String(id)) || null;
+}
+
+function openTrackContextMenu(event, trackId) {
+  event.preventDefault();
+  event.stopPropagation();
+  const menu = document.getElementById('trackContextMenu');
+  if (!menu) return;
+  const track = findTrackById(trackId);
+  if (!track) return;
+  _ctxTrackId = trackId;
+
+  const isLiked = state.likedSongs.some(s => String(s.id) === String(trackId));
+  const likeBtn = document.getElementById('ctxLikeBtn');
+  const likeText = document.getElementById('ctxLikeText');
+  if (likeBtn) likeBtn.classList.toggle('is-liked', isLiked);
+  if (likeText) likeText.textContent = isLiked ? 'Beğenilenlerden kaldır' : 'Beğen';
+
+  menu.hidden = false;
+  const rect = event.currentTarget && event.type === 'click'
+    ? event.currentTarget.getBoundingClientRect()
+    : { right: event.clientX, left: event.clientX, bottom: event.clientY, top: event.clientY };
+
+  const x = event.type === 'click' ? rect.left - 180 : event.clientX;
+  const y = event.type === 'click' ? rect.bottom + 6 : event.clientY;
+  const maxX = window.innerWidth - 224;
+  const maxY = window.innerHeight - 200;
+  menu.style.left = Math.max(12, Math.min(x, maxX)) + 'px';
+  menu.style.top = Math.max(12, Math.min(y, maxY)) + 'px';
+}
+
+function closeTrackContextMenu() {
+  const menu = document.getElementById('trackContextMenu');
+  if (menu) menu.hidden = true;
+  _ctxTrackId = null;
+}
+
+function contextMenuAction(action) {
+  const track = _ctxTrackId ? findTrackById(_ctxTrackId) : null;
+  closeTrackContextMenu();
+  if (!track) return;
+  if (action === 'play') {
+    state.queue = [track, ...state.queue.filter(t => String(t.id) !== String(track.id))];
+    state.queueIndex = 0;
+    playTrack(track);
+  } else if (action === 'queue') {
+    if (!state.queue.some(t => String(t.id) === String(track.id))) {
+      state.queue.push(track);
+    }
+    showToast('Sıraya eklendi');
+    renderQueuePanel();
+  } else if (action === 'lyrics') {
+    if (!state.currentTrack || String(state.currentTrack.id) !== String(track.id)) {
+      state.queue = [track, ...state.queue.filter(t => String(t.id) !== String(track.id))];
+      state.queueIndex = 0;
+      playTrack(track);
+    }
+    const panel = document.getElementById('lyricsPanel');
+    if (panel && !panel.classList.contains('open')) toggleLyrics();
+  } else if (action === 'like') {
+    toggleLikeTrack(track);
+  }
+}
+
+function toggleQueue() {
+  const panel = document.getElementById('queuePanel');
+  const lyrics = document.getElementById('lyricsPanel');
+  const btn = document.getElementById('queueBtn');
+  if (!panel) return;
+  const willOpen = !panel.classList.contains('open');
+  if (willOpen && lyrics) lyrics.classList.remove('open');
+  panel.classList.toggle('open', willOpen);
+  panel.setAttribute('aria-hidden', String(!willOpen));
+  if (btn) btn.classList.toggle('active', willOpen);
+  if (willOpen) renderQueuePanel();
+}
+
+function renderQueuePanel() {
+  const list = document.getElementById('queueList');
+  const badge = document.getElementById('queueCountBadge');
+  if (!list) return;
+  const q = state.queue || [];
+  if (badge) badge.textContent = `${q.length} şarkı`;
+  if (q.length === 0) {
+    list.innerHTML = '<div class="empty-state" style="padding:28px 12px;"><p class="empty-state-text">Sırada şarkı yok.</p></div>';
+    return;
+  }
+  list.innerHTML = q.map((t, i) => {
+    const active = i === state.queueIndex;
+    const art = escapeHtml(t.artworkSmall || t.artwork || getDefaultArtwork());
+    return `<div class="queue-item ${active ? 'active' : ''}" onclick="playFromQueue(${i})">
+      <img src="${art}" alt="" onerror="this.src=getDefaultArtwork()">
+      <div class="queue-item-info">
+        <div class="queue-item-title">${escapeHtml(t.name || 'Bilinmeyen')}</div>
+        <div class="queue-item-artist">${escapeHtml(t.artist || '')}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function playFromQueue(idx) {
+  if (!state.queue || idx < 0 || idx >= state.queue.length) return;
+  state.queueIndex = idx;
+  playTrack(state.queue[idx]);
+  renderQueuePanel();
+}
+
+function shuffleAndPlay(context) {
+  const src = context === 'liked' ? [...state.likedSongs] : [...state.currentPlaylistTracks];
+  if (!src.length) return;
+  for (let i = src.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [src[i], src[j]] = [src[j], src[i]];
+  }
+  state.queue = src;
+  state.queueIndex = 0;
+  playTrack(state.queue[0]);
+  showToast('Karışık çalma başlatıldı');
+}
+
+function cycleSort(context) {
+  _sortModes[context] = (_sortModes[context] + 1) % _sortLabels.length;
+  const mode = _sortModes[context];
+  const btn = document.getElementById(context === 'liked' ? 'likedSortBtn' : 'playlistSortBtn');
+  if (btn) {
+    const span = btn.querySelector('span');
+    if (span) span.textContent = _sortLabels[mode];
+  }
+  const arr = context === 'liked' ? state.likedSongs : state.currentPlaylistTracks;
+  if (mode === 1) arr.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'tr'));
+  else if (mode === 2) arr.sort((a, b) => (Number(b.duration) || 0) - (Number(a.duration) || 0));
+  if (context === 'liked') {
+    renderLikedSongs();
+  } else {
+    const tld = document.getElementById('playlistTrackList');
+    if (tld) tld.innerHTML = '<div class="track-list"><div class="track-list-header"><span>#</span><span>Başlık</span><span>Albüm</span><span>Süre</span></div>' + arr.map((t, i) => renderTrackListItem(t, i, 'playlist')).join('') + '</div>';
+  }
+}
+
+function syncLikedPlayButton() {
+  const btn = document.getElementById('playLikedBtn');
+  if (!btn) return;
+  const playIcon = btn.querySelector('.icon-play');
+  const pauseIcon = btn.querySelector('.icon-pause');
+  const isLikedPlaying = state.isPlaying && state.currentTrack && state.likedSongs.some(s => String(s.id) === String(state.currentTrack.id));
+  if (playIcon) playIcon.style.display = isLikedPlaying ? 'none' : 'block';
+  if (pauseIcon) pauseIcon.style.display = isLikedPlaying ? 'block' : 'none';
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#trackContextMenu') && !e.target.closest('.track-more-btn')) {
+    closeTrackContextMenu();
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeTrackContextMenu();
+});
+document.addEventListener('scroll', () => closeTrackContextMenu(), true);

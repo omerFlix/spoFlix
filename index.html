@@ -10,9 +10,9 @@
         // JS API'leri yok — TV tarayıcılarına polyfill + çözülmüş stiller ver.
         var isTvUA = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(navigator.userAgent || '');
         if (isTvUA) {
-            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-motion200">');
+            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-listfix">');
         } else {
-            document.write('<link rel="stylesheet" href="style.css?v=20261224-motion200">');
+            document.write('<link rel="stylesheet" href="style.css?v=20261224-listfix">');
         }
     </script>
 </head>
@@ -395,10 +395,10 @@
                 var appScript = document.createElement('script');
                 if (isTvBrowser) {
                     var polyfillScript = document.createElement('script');
-                    polyfillScript.src = 'tv-polyfills.js?v=20261224-motion200';
+                    polyfillScript.src = 'tv-polyfills.js?v=20261224-listfix';
                     document.body.appendChild(polyfillScript);
                 }
-                appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-motion200' : 'app.js?v=20261224-motion200';
+                appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-listfix' : 'app.js?v=20261224-listfix';
                 document.body.appendChild(appScript);
             }());
         </script>

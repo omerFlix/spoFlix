@@ -810,7 +810,7 @@ function renderSearchResults() {
       <span class="section-see-all">${tracks.length} şarkı</span>
     </div>
     <div class="track-list">
-      <div class="track-list-header"><span>#</span><span>Başlık</span><span>Albüm</span><span>İşlemler & Süre</span></div>
+      <div class="track-list-header"><span>#</span><span>Başlık</span><span>Albüm</span><span>Süre</span></div>
       ${tracks.map((track, index) => renderTrackListItem(track, index, 'search')).join('')}
     </div>`;
 }

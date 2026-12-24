@@ -90,6 +90,7 @@ let bassFilter = null;
 let trebleFilter = null;
 let audioModeGain = null;
 let masterGain = null;
+let outputLimiter = null;
 let audioAnalyser = null;
 let audioMotionFrame = null;
 let lyricsAnimationFrame = 0;
@@ -145,6 +146,14 @@ function initAudioEngine() {
     masterGain = audioContext.createGain();
     masterGain.gain.value = 1.0;
 
+    // 200%'e kadar gerçek çıkışta kırpılmayı önleyen limiter
+    outputLimiter = audioContext.createDynamicsCompressor();
+    outputLimiter.threshold.value = -3;
+    outputLimiter.knee.value = 6;
+    outputLimiter.ratio.value = 12;
+    outputLimiter.attack.value = 0.003;
+    outputLimiter.release.value = 0.25;
+
     audioAnalyser = audioContext.createAnalyser();
     audioAnalyser.fftSize = 256;
 
@@ -154,7 +163,8 @@ function initAudioEngine() {
     bassFilter.connect(trebleFilter);
     trebleFilter.connect(audioModeGain);
     audioModeGain.connect(masterGain);
-    masterGain.connect(audioAnalyser);
+    masterGain.connect(outputLimiter);
+    outputLimiter.connect(audioAnalyser);
     audioAnalyser.connect(audioContext.destination);
 
     applyAudioModeSettings();
@@ -199,7 +209,7 @@ function applyAudioModeSettings() {
 function applyVolumeSettings() {
   initAudioEngine();
   const isYouTube = state.playbackMode === 'youtube';
-  const maxVolume = isYouTube ? 1 : 3;
+  const maxVolume = isYouTube ? 1 : 2;
   if (isYouTube && state.volume > 1) state.volume = 1;
   const effectiveGain = state.isMuted ? 0 : Math.min(maxVolume, Math.max(0, state.volume));
 
@@ -649,7 +659,7 @@ function handleTvRemoteKey(event) {
   }
   if (key === 'VolumeUp' || code === 447) {
     event.preventDefault();
-    state.volume = Math.min(3, state.volume + 0.05);
+    state.volume = Math.min(2, state.volume + 0.05);
     state.isMuted = false;
     applyVolumeSettings();
     return true;
@@ -1616,7 +1626,7 @@ function syncSettingsUI() {
   const volume = document.getElementById('settingsVolume');
   const value = document.getElementById('settingsVolumeValue');
   const muteButton = document.getElementById('settingsMuteButton');
-  const volumeLimit = state.playbackMode === 'youtube' ? 100 : 300;
+  const volumeLimit = state.playbackMode === 'youtube' ? 100 : 200;
   const basePct = Math.min(volumeLimit, Math.round(state.volume * 100));
   if (volume) volume.value = String(basePct);
   if (value) value.textContent = state.isMuted ? 'Sessiz' : `${basePct}%`;
@@ -1636,7 +1646,7 @@ function setSettingsVolume(value) {
   const num = Number(value);
   initAudioEngine();
   state.isMuted = false;
-  const maxVolume = state.playbackMode === 'youtube' ? 1 : 3;
+  const maxVolume = state.playbackMode === 'youtube' ? 1 : 2;
   state.volume = Math.max(0, Math.min(maxVolume, num / 100));
   applyVolumeSettings();
 }
@@ -2112,7 +2122,7 @@ document.addEventListener('keydown',(e)=>{
     case 'Space': e.preventDefault(); togglePlayPause(); break;
     case 'ArrowRight': if(e.shiftKey) playNext(); else audio.currentTime=Math.min(audio.currentTime+5,audio.duration); break;
     case 'ArrowLeft': if(e.shiftKey) playPrev(); else audio.currentTime=Math.max(audio.currentTime-5,0); break;
-    case 'ArrowUp': e.preventDefault(); initAudioEngine(); state.volume=Math.min(1.0, state.volume+0.05); state.isMuted=false; applyVolumeSettings(); break;
+    case 'ArrowUp': e.preventDefault(); initAudioEngine(); state.volume=Math.min(state.playbackMode==='youtube'?1:2, state.volume+0.05); state.isMuted=false; applyVolumeSettings(); break;
     case 'ArrowDown': e.preventDefault(); initAudioEngine(); state.volume=Math.max(0, state.volume-0.05); state.isMuted=false; applyVolumeSettings(); break;
     case 'KeyM': toggleMute(); break;
     case 'KeyS': if(e.ctrlKey){ e.preventDefault(); navigateTo('search'); } break;
@@ -2440,7 +2450,7 @@ function updateVolumeUI() {
   const badge = document.getElementById('volumeBadge');
   const fill = document.getElementById('volumeFill');
   const basePct = Math.round(state.volume * 100);
-  const visualMax = state.playbackMode === 'youtube' ? 1 : 3;
+  const visualMax = state.playbackMode === 'youtube' ? 1 : 2;
   if (fill) fill.style.width = state.isMuted ? '0%' : `${Math.min(100, basePct / visualMax)}%`;
   if (badge) {
     badge.textContent = state.isMuted ? 'MUTE' : `${basePct}%`;

@@ -10,9 +10,9 @@
         // JS API'leri yok — TV tarayıcılarına polyfill + çözülmüş stiller ver.
         var isTvUA = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(navigator.userAgent || '');
         if (isTvUA) {
-            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-m47">');
+            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-motion200">');
         } else {
-            document.write('<link rel="stylesheet" href="style.css?v=20261224-m47">');
+            document.write('<link rel="stylesheet" href="style.css?v=20261224-motion200">');
         }
     </script>
 </head>
@@ -317,10 +317,10 @@
             <h2 id="settingsTitle">Ayarlar</h2>
             <div class="settings-row">
                 <div>
-                    <strong>Ses Seviyesi (0–300%)</strong>
+                    <strong>Ses Seviyesi (0–200%)</strong>
                     <span id="settingsVolumeValue">80%</span>
                 </div>
-                <input id="settingsVolume" class="settings-range" type="range" min="0" max="300" step="5" value="80" oninput="setSettingsVolume(this.value)">
+                <input id="settingsVolume" class="settings-range" type="range" min="0" max="200" step="5" value="80" oninput="setSettingsVolume(this.value)">
             </div>
             <div class="settings-row settings-choice-row">
                 <div>
@@ -395,10 +395,10 @@
                 var appScript = document.createElement('script');
                 if (isTvBrowser) {
                     var polyfillScript = document.createElement('script');
-                    polyfillScript.src = 'tv-polyfills.js?v=20261224-m47';
+                    polyfillScript.src = 'tv-polyfills.js?v=20261224-motion200';
                     document.body.appendChild(polyfillScript);
                 }
-                appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-m47' : 'app.js?v=20261224-m47';
+                appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-motion200' : 'app.js?v=20261224-motion200';
                 document.body.appendChild(appScript);
             }());
         </script>

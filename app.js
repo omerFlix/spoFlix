@@ -1027,6 +1027,7 @@ async function toggleLyrics() {
   if (!panel) return;
   const opening = !panel.classList.contains('open');
   panel.classList.toggle('open', opening);
+  if (opening) startKaraokeLoop(); else { stopKaraokeLoop(); panel.classList.remove('is-fullscreen'); }
   document.getElementById('lyricsBtn')?.classList.toggle('active', opening);
   panel.setAttribute('aria-hidden', String(!opening));
   if (!opening || !state.currentTrack) return;
@@ -1299,46 +1300,172 @@ function seekPlaybackTo(seconds) {
   syncLyrics(target);
 }
 
+let karaokeRafId = null;
+
+function buildLyricWordsHtml(text) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '&nbsp;';
+  return words.map((word, wIdx) =>
+    `<span class="lyric-word" data-word-index="${wIdx}" data-word-weight="${Math.max(1, word.length)}">${escapeHtml(word)}</span>`
+  ).join(' ');
+}
+
 function renderLyrics() {
   cancelAnimationFrame(lyricsAnimationFrame);
+  stopKaraokeLoop();
   const content = document.getElementById('lyricsContent');
   const syncEl = document.querySelector('#lyricsPanel .lyrics-sync-status');
   if (syncEl) syncEl.textContent = (state.lyricLines && state.lyricLines.length) ? 'Canlı senkron' : 'Söz bulunamadı';
   if (!content) return;
   content.innerHTML = state.lyricLines.map((line, index) =>
-    `<button class="lyric-line" data-lyric-index="${index}" onclick="seekToLyric(${line.time})">${escapeHtml(line.text)}</button>`
+    `<button type="button" class="lyric-line" data-lyric-index="${index}" onclick="seekToLyric(${line.time})">${buildLyricWordsHtml(line.text)}</button>`
   ).join('');
+  startKaraokeLoop();
 }
+
 function getPlaybackTime() {
   if (state.playbackMode === 'youtube' && ytPlayer?.getCurrentTime) return Number(ytPlayer.getCurrentTime()) || 0;
   return Number(audio.currentTime) || 0;
 }
+
+function updateLineWordProgress(lineEl, progress) {
+  const wordEls = lineEl.querySelectorAll('.lyric-word');
+  if (!wordEls.length) return;
+  let totalWeight = 0;
+  const weights = [];
+  for (let i = 0; i < wordEls.length; i += 1) {
+    const w = Math.max(1, Number(wordEls[i].dataset.wordWeight) || 1) + 0.6;
+    weights.push(w);
+    totalWeight += w;
+  }
+  let elapsedWeight = Math.max(0, Math.min(1, progress)) * totalWeight;
+  for (let i = 0; i < wordEls.length; i += 1) {
+    const w = weights[i];
+    const el = wordEls[i];
+    if (elapsedWeight >= w) {
+      el.style.setProperty('--word-fill', '100%');
+      el.classList.add('is-word-done');
+      el.classList.remove('is-word-active');
+    } else if (elapsedWeight > 0) {
+      const pct = Math.max(0, Math.min(100, (elapsedWeight / w) * 100));
+      el.style.setProperty('--word-fill', pct.toFixed(1) + '%');
+      el.classList.add('is-word-active');
+      el.classList.remove('is-word-done');
+    } else {
+      el.style.setProperty('--word-fill', '0%');
+      el.classList.remove('is-word-active', 'is-word-done');
+    }
+    elapsedWeight -= w;
+  }
+}
+
+function resetLineWords(lineEl, markDone) {
+  const wordEls = lineEl.querySelectorAll('.lyric-word');
+  for (let i = 0; i < wordEls.length; i += 1) {
+    wordEls[i].style.setProperty('--word-fill', markDone ? '100%' : '0%');
+    wordEls[i].classList.toggle('is-word-done', Boolean(markDone));
+    wordEls[i].classList.remove('is-word-active');
+  }
+}
+
 function syncLyrics(currentTime) {
   if (!state.lyricLines.length || state.lyricTrackId !== state.currentTrack?.id) return;
   if (state.playbackMode === 'audio' && audio.paused) return;
-  const lyricTime = currentTime;
+  const lyricTime = Number(currentTime) || 0;
   let nextIndex = -1;
   for (let index = 0; index < state.lyricLines.length; index += 1) {
-    if (state.lyricLines[index].time <= lyricTime) nextIndex = index;
+    if (state.lyricLines[index].time <= lyricTime + 0.08) nextIndex = index;
     else break;
   }
   const changed = nextIndex !== state.activeLyricIndex;
   if (changed) state.activeLyricIndex = nextIndex;
-  const lines = document.querySelectorAll('.lyric-line');
+  const lines = document.querySelectorAll('#lyricsPanel .lyric-line');
   lines.forEach((line, index) => {
     const isActive = index === nextIndex;
+    const isPast = nextIndex >= 0 && index < nextIndex;
+    const isUpcoming = nextIndex >= 0 && index > nextIndex;
     line.classList.toggle('active', isActive);
+    line.classList.toggle('is-past', isPast);
+    line.classList.toggle('is-upcoming', isUpcoming);
     if (isActive && nextIndex >= 0) {
       const start = state.lyricLines[index].time;
-      const end = state.lyricLines[index + 1]?.time ?? (start + 4);
-      const progress = Math.max(0, Math.min(1, (lyricTime - start) / Math.max(0.25, end - start)));
-      line.style.setProperty('--lyric-progress', String(progress));
+      const rawNext = state.lyricLines[index + 1]?.time;
+      const dur = rawNext !== undefined ? Math.min(9.5, Math.max(1.1, rawNext - start)) : 4.2;
+      const progress = Math.max(0, Math.min(1, (lyricTime - start) / dur));
+      line.style.setProperty('--lyric-progress', progress.toFixed(3));
+      updateLineWordProgress(line, progress);
       if (changed) line.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-    } else {
+    } else if (changed || line.dataset.syncedState !== (isPast ? 'past' : 'future')) {
       line.style.removeProperty('--lyric-progress');
+      resetLineWords(line, isPast);
+      line.dataset.syncedState = isPast ? 'past' : 'future';
     }
   });
 }
+
+function startKaraokeLoop() {
+  stopKaraokeLoop();
+  const panel = document.getElementById('lyricsPanel');
+  if (!panel || !panel.classList.contains('open')) return;
+  const tick = () => {
+    const openPanel = document.getElementById('lyricsPanel');
+    if (!openPanel || !openPanel.classList.contains('open') || !state.lyricLines.length) {
+      karaokeRafId = null;
+      return;
+    }
+    if (state.isPlaying) {
+      syncLyrics(getPlaybackTime());
+    }
+    karaokeRafId = requestAnimationFrame(tick);
+  };
+  karaokeRafId = requestAnimationFrame(tick);
+}
+
+function stopKaraokeLoop() {
+  if (karaokeRafId) {
+    cancelAnimationFrame(karaokeRafId);
+    karaokeRafId = null;
+  }
+}
+
+function toggleLyricsFullscreen() {
+  const panel = document.getElementById('lyricsPanel');
+  const btn = document.getElementById('lyricsExpandBtn');
+  if (!panel) return;
+  const next = panel.classList.toggle('is-fullscreen');
+  if (btn) {
+    btn.classList.toggle('active', next);
+    btn.setAttribute('aria-pressed', String(next));
+    btn.title = next ? 'Küçült' : 'Tam ekran sözler';
+  }
+  const active = panel.querySelector('.lyric-line.active');
+  if (active) setTimeout(() => active.scrollIntoView({ behavior: 'smooth', block: 'center' }), 180);
+}
+
+function applyBoardMode(enabled) {
+  document.body.classList.toggle('board-mode', Boolean(enabled));
+  const btn = document.getElementById('boardModeBtn');
+  if (btn) {
+    btn.classList.toggle('active', Boolean(enabled));
+    btn.setAttribute('aria-pressed', String(Boolean(enabled)));
+    btn.title = enabled ? 'Normal Moda Dön' : 'Akıllı Tahta Modu';
+  }
+}
+
+function toggleBoardMode() {
+  const next = !document.body.classList.contains('board-mode');
+  applyBoardMode(next);
+  try { localStorage.setItem('spoflix_board_mode', next ? '1' : '0'); } catch (_) {}
+  showToast(next ? 'Akıllı Tahta Modu açık — büyük dokunmatik arayüz' : 'Normal moda dönüldü');
+}
+
+(function initBoardModePreference() {
+  try {
+    if (localStorage.getItem('spoflix_board_mode') === '1') {
+      applyBoardMode(true);
+    }
+  } catch (_) {}
+}());
 function seekToLyric(time) {
   seekPlaybackTo(time);
 }

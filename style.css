@@ -2249,3 +2249,337 @@ body.tv-mode .track-list-item:focus {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================================
+   Word-by-Word Animated Karaoke Lyrics, Fullscreen Stage,
+   Akıllı Tahta Modu (Smart Board) & Mobile Touch Upgrade
+   ============================================================================ */
+
+/* Hide mobile-only lyrics button on desktop */
+.mobile-only-ctrl { display: none; }
+
+/* Karaoke Lyrics Lines */
+#lyricsPanel .lyrics-content {
+  scroll-behavior: smooth;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 26px 20px 64px;
+}
+
+#lyricsPanel .lyric-line {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: 16px !important;
+  line-height: 1.55 !important;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.36);
+  transform-origin: left center;
+  transition: transform 0.38s var(--ease-spring), opacity 0.32s ease, background 0.32s ease, filter 0.35s ease;
+  cursor: pointer;
+}
+
+#lyricsPanel .lyric-line:hover {
+  background: rgba(255, 255, 255, 0.08);
+  opacity: 0.9;
+}
+
+#lyricsPanel .lyric-line.is-past {
+  opacity: 0.42;
+  filter: blur(0.4px);
+}
+
+#lyricsPanel .lyric-line.is-upcoming {
+  opacity: 0.46;
+  filter: blur(0.6px);
+}
+
+#lyricsPanel .lyric-line.active {
+  opacity: 1;
+  filter: none;
+  background: linear-gradient(135deg, rgba(255, 59, 92, 0.16) 0%, rgba(124, 92, 255, 0.14) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transform: scale(1.03);
+}
+
+body.theme-light #lyricsPanel .lyric-line {
+  color: rgba(15, 23, 42, 0.36);
+}
+
+body.theme-light #lyricsPanel .lyric-line.active {
+  background: linear-gradient(135deg, rgba(255, 59, 92, 0.10) 0%, rgba(124, 92, 255, 0.10) 100%);
+  border-color: rgba(225, 29, 72, 0.22);
+}
+
+/* Word-by-Word Sweep Highlight */
+.lyric-word {
+  position: relative;
+  display: inline-block;
+  margin-right: 0.08em;
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    #ffffff 0%,
+    #ff8fa3 var(--word-fill, 0%),
+    rgba(255, 255, 255, 0.34) var(--word-fill, 0%),
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  transition: transform 0.22s var(--ease-spring), filter 0.22s ease;
+  will-change: transform, background-image;
+}
+
+body.theme-light .lyric-word {
+  background-image: linear-gradient(
+    90deg,
+    #0f172a 0%,
+    #e11d48 var(--word-fill, 0%),
+    rgba(15, 23, 42, 0.32) var(--word-fill, 0%),
+    rgba(15, 23, 42, 0.32) 100%
+  );
+}
+
+.lyric-word.is-word-done {
+  background-image: linear-gradient(90deg, #ffffff 0%, #ffffff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+body.theme-light .lyric-word.is-word-done {
+  background-image: linear-gradient(90deg, #0f172a 0%, #0f172a 100%);
+}
+
+.lyric-word.is-word-active {
+  transform: translateY(-2.5px) scale(1.09);
+  filter: drop-shadow(0 0 12px rgba(255, 59, 92, 0.65));
+  background-image: linear-gradient(
+    90deg,
+    #fff5f7 0%,
+    #ff4d79 var(--word-fill, 50%),
+    rgba(255, 255, 255, 0.42) calc(var(--word-fill, 50%) + 12%),
+    rgba(255, 255, 255, 0.42) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+body.theme-light .lyric-word.is-word-active {
+  filter: drop-shadow(0 0 10px rgba(225, 29, 72, 0.38));
+}
+
+/* Fullscreen Karaoke Stage */
+#lyricsPanel.is-fullscreen {
+  position: fixed !important;
+  inset: 16px 16px 112px 16px !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none !important;
+  border-radius: 32px !important;
+  z-index: 95 !important;
+  background:
+    radial-gradient(ellipse 75% 65% at 18% 15%, rgba(255, 59, 92, 0.24), transparent 60%),
+    radial-gradient(ellipse 70% 60% at 85% 80%, rgba(124, 92, 255, 0.24), transparent 60%),
+    rgba(10, 12, 22, 0.90) !important;
+}
+
+body.theme-light #lyricsPanel.is-fullscreen {
+  background:
+    radial-gradient(ellipse 75% 65% at 18% 15%, rgba(251, 113, 133, 0.26), transparent 60%),
+    radial-gradient(ellipse 70% 60% at 85% 80%, rgba(167, 139, 250, 0.26), transparent 60%),
+    rgba(255, 255, 255, 0.92) !important;
+}
+
+#lyricsPanel.is-fullscreen .lyrics-panel-header {
+  padding: 20px 28px;
+}
+
+#lyricsPanel.is-fullscreen .lyrics-panel-header strong {
+  font-size: 20px;
+}
+
+#lyricsPanel.is-fullscreen .lyrics-content {
+  padding: 40px clamp(20px, 7vw, 110px) 80px;
+  gap: 16px;
+}
+
+#lyricsPanel.is-fullscreen .lyric-line {
+  text-align: center;
+  transform-origin: center center;
+  font-size: clamp(22px, 3.4vw, 44px) !important;
+  line-height: 1.38 !important;
+  padding: 14px 24px;
+  border-radius: 22px;
+}
+
+#lyricsPanel.is-fullscreen .lyric-line.active {
+  transform: scale(1.045);
+}
+
+/* ── Akıllı Tahta Modu (Smart Board / Classroom Touchscreen) ───────────────── */
+.board-mode-btn.active {
+  color: #fff;
+  background: linear-gradient(135deg, #ff3b5c 0%, #7c5cff 100%);
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 18px rgba(124, 92, 255, 0.45);
+}
+
+body.board-mode {
+  font-size: 16px;
+  --sidebar-w: 280px;
+  --header-h: 78px;
+  --player-h: 102px;
+}
+
+body.board-mode .nav-item {
+  padding: 15px 16px;
+  font-size: 16px;
+  border-radius: 18px;
+}
+
+body.board-mode .nav-item svg { width: 24px; height: 24px; }
+
+body.board-mode .header-home-button,
+body.board-mode .header-action-btn,
+body.board-mode .profile-button {
+  width: 52px;
+  height: 52px;
+}
+
+body.board-mode .header-search {
+  height: 54px;
+  padding: 0 22px;
+}
+
+body.board-mode .header-search input {
+  font-size: 16.5px;
+}
+
+body.board-mode .yt-trend-cards,
+body.board-mode .grid-container {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+}
+
+body.board-mode .yt-trend-card-name,
+body.board-mode .track-card-name { font-size: 16.5px; }
+
+body.board-mode .yt-trend-card-artist,
+body.board-mode .track-card-artist { font-size: 14.5px; }
+
+body.board-mode .yt-trend-card-play,
+body.board-mode .track-card-play {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  width: 52px;
+  height: 52px;
+}
+
+body.board-mode .track-list-item {
+  padding: 13px 18px;
+  min-height: 68px;
+}
+
+body.board-mode .track-list-name { font-size: 16.5px; }
+body.board-mode .track-list-artist { font-size: 14px; }
+
+body.board-mode .player {
+  width: min(1160px, calc(100% - var(--sidebar-w) - 52px));
+  padding: 0 28px;
+}
+
+body.board-mode .player-art { width: 62px; height: 62px; }
+body.board-mode .player-track { font-size: 16.5px; }
+body.board-mode .player-artist { font-size: 14px; }
+
+body.board-mode .control-btn { width: 46px; height: 46px; }
+body.board-mode .control-btn svg { width: 22px; height: 22px; }
+body.board-mode .play-btn { width: 58px; height: 58px; }
+body.board-mode .play-btn svg { width: 26px; height: 26px; }
+
+body.board-mode .yt-trend-card-like,
+body.board-mode .track-like-btn,
+body.board-mode .track-more-btn {
+  width: 44px;
+  height: 44px;
+}
+
+body.board-mode #lyricsPanel:not(.is-fullscreen) {
+  width: min(500px, calc(100vw - 40px));
+  height: min(620px, calc(100vh - 200px));
+}
+
+body.board-mode #lyricsPanel:not(.is-fullscreen) .lyric-line {
+  font-size: 20px !important;
+  padding: 12px 16px;
+}
+
+body.board-mode #lyricsPanel.is-fullscreen .lyric-line {
+  font-size: clamp(28px, 4vw, 54px) !important;
+}
+
+/* ── Enhanced Mobile Polish (Smartphones) ──────────────────────────────────── */
+@media (max-width: 900px) {
+  .mobile-only-ctrl { display: inline-flex; }
+  .board-mode-btn { display: none; }
+
+  .header-action-btn,
+  .header-home-button,
+  .profile-button {
+    width: 38px;
+    height: 38px;
+  }
+
+  .player {
+    height: 72px;
+    padding: 0 12px;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .player-controls { gap: 4px; }
+  .player-controls .control-btn { width: 34px; height: 34px; }
+  .player-controls .play-btn { width: 42px; height: 42px; }
+
+  /* Tall mobile karaoke lyrics sheet */
+  #lyricsPanel.side-drawer {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: 84px;
+    width: auto;
+    height: 68vh;
+    border-radius: 26px;
+    z-index: 90;
+  }
+
+  #lyricsPanel.is-fullscreen {
+    inset: 10px 10px 84px 10px !important;
+    height: auto !important;
+    border-radius: 28px !important;
+  }
+
+  #lyricsPanel .lyric-line {
+    font-size: 18px !important;
+    line-height: 1.5 !important;
+    text-align: center;
+    transform-origin: center center;
+  }
+
+  #lyricsPanel.is-fullscreen .lyric-line {
+    font-size: 24px !important;
+  }
+
+  /* Bigger mobile touch targets on trend cards */
+  .yt-trend-card-play,
+  .track-card-play {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    width: 38px;
+    height: 38px;
+  }
+}

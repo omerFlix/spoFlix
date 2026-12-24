@@ -1919,3 +1919,220 @@ body.light-theme .player {
 @media (max-width: 768px) {
   .toast { bottom: 140px; }
 }
+
+
+/* ==========================================================================
+   v7 Final Polish — Zero Sidebar Overlap, Live Vinyl Spin & Crisp Lyrics
+   ========================================================================== */
+
+/* 1) Center floating pill over the MAIN CONTENT area (never over sidebar!) */
+.player {
+  left: calc(var(--sidebar-width) + (100vw - var(--sidebar-width)) / 2);
+  width: min(920px, calc(100vw - var(--sidebar-width) - 48px));
+  height: 66px;
+}
+
+.player-center {
+  gap: 0;
+  padding-bottom: 2px;
+}
+
+.progress-times {
+  margin-top: -1px;
+}
+
+/* 2) Vinyl spin & red pulse work on BOTH .player.is-playing and .player-art.playing */
+.player.is-playing .player-art,
+.player-art.playing {
+  border-color: rgba(255, 0, 51, 0.8);
+  animation: playPulse 2.2s ease-in-out infinite;
+}
+
+.player.is-playing .player-art img,
+.player-art.playing img {
+  animation: vinylSpin 14s linear infinite;
+}
+
+/* 3) Crisp readable lyrics inside the 380px floating panel (override huge Braccato 48px) */
+#lyricsPanel .lyrics-content {
+  font-size: 15px !important;
+  line-height: 1.65 !important;
+  padding: 16px 16px 28px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 5%, black 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black 5%, black 88%, transparent 100%);
+}
+
+#lyricsPanel .lyrics-content * {
+  font-size: 15px !important;
+  line-height: 1.6 !important;
+}
+
+#lyricsPanel .lyrics-content .active,
+#lyricsPanel .lyrics-content .lyric-line.active,
+#lyricsPanel .lyrics-content [data-active="true"] {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  opacity: 1 !important;
+}
+
+#lyricsPanel .lyrics-sync-status {
+  color: #e5e5e5;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .player {
+    left: 50%;
+    width: calc(100vw - 18px);
+    height: 60px;
+  }
+}
+
+
+/* ==========================================================================
+   v8 Ultra-Modern Animation & Visual Polish Layer
+   ========================================================================== */
+
+@keyframes ambientBreathe {
+  0%, 100% { transform: scale(1) translate(0, 0); opacity: 0.78; }
+  50% { transform: scale(1.08) translate(16px, -10px); opacity: 1; }
+}
+
+@keyframes cardRiseIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes drawerSlideUp {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes heartPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.32); }
+  65% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+
+/* Canlı aurora arka plan */
+#mainBgGradient {
+  height: 440px;
+  background:
+    radial-gradient(620px circle at 18% 0%, rgba(255, 0, 51, 0.16), transparent 62%),
+    radial-gradient(520px circle at 82% 8%, rgba(124, 58, 237, 0.12), transparent 64%);
+  animation: ambientBreathe 12s ease-in-out infinite;
+}
+
+/* Premium Hero */
+.hero-section {
+  background: linear-gradient(135deg, rgba(42, 16, 26, 0.92) 0%, rgba(18, 18, 22, 0.95) 56%, rgba(10, 10, 14, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  padding: 36px 34px;
+  animation: cardRiseIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+body.light-theme .hero-section {
+  background: linear-gradient(135deg, #ffe5ec 0%, #f5f3ff 58%, #ffffff 100%);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+/* Sidebar aktif sol vurgu çizgisi */
+.nav-item {
+  position: relative;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.16s ease;
+}
+.nav-item:active { transform: scale(0.98); }
+.nav-item.active {
+  background: linear-gradient(90deg, rgba(255, 0, 51, 0.18), rgba(255, 255, 255, 0.06));
+}
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+/* Trend kartları: yumuşak giriş, hover yükselme & kapak yakınlaşma */
+.yt-trend-card {
+  border-radius: 14px;
+  background: rgba(20, 20, 24, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease, box-shadow 0.22s ease;
+  animation: cardRiseIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body.light-theme .yt-trend-card {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(0, 0, 0, 0.07);
+}
+.yt-trend-card:hover {
+  transform: translateY(-3px);
+  background: rgba(30, 30, 36, 0.96);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+}
+.yt-trend-card-art img {
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.yt-trend-card:hover .yt-trend-card-art img {
+  transform: scale(1.08);
+}
+
+/* Tür kartları hover efekti */
+.genre-card {
+  border-radius: 14px;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease, border-color 0.2s ease;
+  animation: cardRiseIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.genre-card:hover {
+  transform: translateY(-4px) scale(1.015);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4);
+}
+.genre-card-emoji {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.genre-card:hover .genre-card-emoji {
+  transform: scale(1.18) rotate(-8deg);
+}
+
+/* Şarkı satırları & kalp zıplaması */
+.track-list-item {
+  border-radius: 10px;
+  transition: background 0.18s ease, transform 0.16s ease;
+}
+.track-list-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.pop-anim {
+  animation: heartPop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Çekmece (Sözler / Sıradakiler) açılış animasyonu */
+.side-drawer.open {
+  animation: drawerSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Temiz 0-100% ses barı */
+.volume-container .progress-fill {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.75), #ffffff);
+  transition: width 0.08s linear;
+}
+body.light-theme .volume-container .progress-fill {
+  background: #111111;
+}
+
+::selection {
+  background: rgba(255, 0, 51, 0.35);
+  color: #ffffff;
+}

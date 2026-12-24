@@ -211,7 +211,7 @@ function applyAudioModeSettings() {
 function applyVolumeSettings() {
   initAudioEngine();
   const isYouTube = state.playbackMode === 'youtube';
-  const maxVolume = 5;
+  const maxVolume = 1;
   state.volume = Math.min(maxVolume, Math.max(0, Number(state.volume) || 0));
   const effectiveGain = state.isMuted ? 0 : state.volume;
 
@@ -1030,6 +1030,7 @@ async function toggleLyrics() {
   document.getElementById('lyricsBtn')?.classList.toggle('active', opening);
   panel.setAttribute('aria-hidden', String(!opening));
   if (!opening || !state.currentTrack) return;
+  if (state.lyricTrackId === state.currentTrack.id && state.lyricLines && state.lyricLines.length > 0) return;
   loadLyricsForTrack(state.currentTrack);
 }
 async function loadLyricsForTrack(track) {
@@ -1342,6 +1343,10 @@ function seekToLyric(time) {
   seekPlaybackTo(time);
 }
 function updatePlayingStates() {
+  const _pr = document.getElementById('playerRoot');
+  if (_pr) _pr.classList.toggle('is-playing', Boolean(state.isPlaying));
+  const _pa = document.getElementById('playerArt');
+  if (_pa) _pa.classList.toggle('playing', Boolean(state.isPlaying));
   document.querySelectorAll('.track-card,.track-list-item').forEach(el=>{el.classList.toggle('playing',state.currentTrack&&String(state.currentTrack.id)===String(el.dataset.trackId));});
 }
 function playNext() {
@@ -1464,7 +1469,7 @@ audio.addEventListener('error', (e) => {
 function toggleLikeCurrent() { if(state.currentTrack) toggleLikeTrack(state.currentTrack); }
 function toggleLikeTrack(track) {
   const idx=state.likedSongs.findIndex(s=>s.id===track.id);
-  if(idx>=0) { state.likedSongs.splice(idx,1); showToast('Beğenilenlerden çıkarıldı'); } else { state.likedSongs.unshift(track); showToast('Beğenilenlere eklendi ❤️'); }
+  if(idx>=0) { state.likedSongs.splice(idx,1); showToast('Beğenilenlerden çıkarıldı'); } else { state.likedSongs.unshift(track); showToast('Beğenilenlere eklendi'); document.querySelectorAll(`[data-track-id="${track.id}"] .yt-trend-card-like, [data-track-id="${track.id}"] .track-like-btn`).forEach(el => { el.classList.remove('pop-anim'); void el.offsetWidth; el.classList.add('pop-anim'); }); }
   localStorage.setItem('spoflix_liked',JSON.stringify(state.likedSongs)); 
   updatePlayerUI(); updateLikedCountDisplay(); updateLikeButtons(track.id);
   if(state.currentView==='liked') renderLikedSongs();
@@ -1656,7 +1661,7 @@ function syncSettingsUI() {
   const volume = document.getElementById('settingsVolume');
   const value = document.getElementById('settingsVolumeValue');
   const muteButton = document.getElementById('settingsMuteButton');
-  const volumeLimit = 500;
+  const volumeLimit = 100;
   const basePct = Math.min(volumeLimit, Math.round(state.volume * 100));
   if (volume) volume.value = String(basePct);
   if (value) value.textContent = state.isMuted ? 'Sessiz' : `${basePct}%`;
@@ -1676,10 +1681,8 @@ function setSettingsVolume(value) {
   const num = Number(value);
   initAudioEngine();
   state.isMuted = false;
-  state.volume = Math.max(0, Math.min(5, num / 100));
-  if (state.volume > 1) {
-    warnIfYouTubeLimit('Not: YouTube iframe seste %100 üstünü engeller; yerel/HTML5 şarkılarda %500 çalışır.');
-  }
+  state.volume = Math.max(0, Math.min(1, num / 100));
+
   applyVolumeSettings();
 }
 
@@ -2463,8 +2466,8 @@ function updateVolumeFromEvent(e) {
   const ratio = Math.max(0, Math.min(1.0, (cx - rect.left) / rect.width));
   
   initAudioEngine();
-  state.volume = ratio * 5;
-  if (state.volume > 1) warnIfYouTubeLimit('Not: YouTube iframe seste %100 üstünü engeller; yerel/HTML5 şarkılarda %500 çalışır.'); 
+  state.volume = ratio;
+ 
   state.isMuted = false; 
   applyVolumeSettings();
 }
@@ -2495,10 +2498,10 @@ function updateVolumeUI() {
   const badge = document.getElementById('volumeBadge');
   const fill = document.getElementById('volumeFill');
   const basePct = Math.round(state.volume * 100);
-  if (fill) fill.style.width = state.isMuted ? '0%' : `${Math.min(100, basePct / 5)}%`;
+  if (fill) fill.style.width = state.isMuted ? '0%' : `${Math.min(100, basePct)}%`;
   if (badge) {
     badge.textContent = state.isMuted ? 'MUTE' : `${basePct}%`;
-    badge.classList.toggle('is-boosted', !state.isMuted && basePct > 100);
+    badge.classList.remove('is-boosted');
   }
   updateVolumeIcon();
   syncSettingsUI();

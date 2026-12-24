@@ -11,9 +11,9 @@
     <script>
         var isTvUA = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(navigator.userAgent || '');
         if (isTvUA) {
-            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-ytm-v6">');
+            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-ytm-v8">');
         } else {
-            document.write('<link rel="stylesheet" href="style.css?v=20261224-ytm-v6">');
+            document.write('<link rel="stylesheet" href="style.css?v=20261224-ytm-v8">');
         }
     </script>
 </head>
@@ -408,10 +408,10 @@
 
             <div class="settings-row">
                 <div class="settings-row-head">
-                    <strong>Ses Seviyesi &amp; Boost (0–500%)</strong>
+                    <strong>Ses Seviyesi (0–100%)</strong>
                     <span id="settingsVolumeValue">80%</span>
                 </div>
-                <input id="settingsVolume" class="settings-range" type="range" min="0" max="500" step="5" value="80" oninput="setSettingsVolume(this.value)">
+                <input id="settingsVolume" class="settings-range" type="range" min="0" max="100" step="1" value="80" oninput="setSettingsVolume(this.value)">
             </div>
 
             <div class="settings-row settings-choice-row">
@@ -491,10 +491,10 @@
             var appScript = document.createElement('script');
             if (isTvBrowser) {
                 var polyfillScript = document.createElement('script');
-                polyfillScript.src = 'tv-polyfills.js?v=20261224-ytm-v6';
+                polyfillScript.src = 'tv-polyfills.js?v=20261224-ytm-v8';
                 document.body.appendChild(polyfillScript);
             }
-            appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-ytm-v6' : 'app.js?v=20261224-ytm-v6';
+            appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-ytm-v8' : 'app.js?v=20261224-ytm-v8';
             document.body.appendChild(appScript);
         }());
     </script>

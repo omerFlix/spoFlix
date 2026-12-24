@@ -11,9 +11,9 @@
     <script>
         var isTvUA = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(navigator.userAgent || '');
         if (isTvUA) {
-            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-ytm-v3">');
+            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-ytm-v4">');
         } else {
-            document.write('<link rel="stylesheet" href="style.css?v=20261224-ytm-v3">');
+            document.write('<link rel="stylesheet" href="style.css?v=20261224-ytm-v4">');
         }
     </script>
 </head>
@@ -491,10 +491,10 @@
             var appScript = document.createElement('script');
             if (isTvBrowser) {
                 var polyfillScript = document.createElement('script');
-                polyfillScript.src = 'tv-polyfills.js?v=20261224-ytm-v3';
+                polyfillScript.src = 'tv-polyfills.js?v=20261224-ytm-v4';
                 document.body.appendChild(polyfillScript);
             }
-            appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-ytm-v3' : 'app.js?v=20261224-ytm-v3';
+            appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-ytm-v4' : 'app.js?v=20261224-ytm-v4';
             document.body.appendChild(appScript);
         }());
     </script>

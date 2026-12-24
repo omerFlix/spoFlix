@@ -704,6 +704,10 @@ function handleTvRemoteKey(event) {
 }
 
 function navigateTo(v) {
+  const _qp = document.getElementById('queuePanel');
+  const _qb = document.getElementById('queueBtn');
+  if (_qp) { _qp.classList.remove('open'); _qp.setAttribute('aria-hidden', 'true'); }
+  if (_qb) _qb.classList.remove('active');
   state.currentView=v;
   document.querySelectorAll('.view').forEach(el=>{el.style.display='none';el.classList.remove('active');});
   const tv=document.getElementById('view-'+v); if(tv) { tv.style.display='block'; tv.classList.add('active'); }
@@ -1012,6 +1016,13 @@ function updatePlayerUI() {
   }
 }
 async function toggleLyrics() {
+  const qp = document.getElementById('queuePanel');
+  const qBtn = document.getElementById('queueBtn');
+  if (qp && qp.classList.contains('open')) {
+    qp.classList.remove('open');
+    qp.setAttribute('aria-hidden', 'true');
+    if (qBtn) qBtn.classList.remove('active');
+  }
   const panel = document.getElementById('lyricsPanel');
   if (!panel) return;
   const opening = !panel.classList.contains('open');
@@ -1643,7 +1654,7 @@ function syncSettingsUI() {
   const volume = document.getElementById('settingsVolume');
   const value = document.getElementById('settingsVolumeValue');
   const muteButton = document.getElementById('settingsMuteButton');
-  const volumeLimit = state.playbackMode === 'youtube' ? 100 : 200;
+  const volumeLimit = 500;
   const basePct = Math.min(volumeLimit, Math.round(state.volume * 100));
   if (volume) volume.value = String(basePct);
   if (value) value.textContent = state.isMuted ? 'Sessiz' : `${basePct}%`;
@@ -2448,7 +2459,8 @@ function updateVolumeFromEvent(e) {
   const ratio = Math.max(0, Math.min(1.0, (cx - rect.left) / rect.width));
   
   initAudioEngine();
-  state.volume = ratio * (state.playbackMode === 'youtube' ? 1 : 3); 
+  state.volume = ratio * 5;
+  if (state.volume > 1) warnIfYouTubeLimit('Not: YouTube iframe seste %100 üstünü engeller; yerel/HTML5 şarkılarda %500 çalışır.'); 
   state.isMuted = false; 
   applyVolumeSettings();
 }
@@ -2607,7 +2619,12 @@ function toggleQueue() {
   const btn = document.getElementById('queueBtn');
   if (!panel) return;
   const willOpen = !panel.classList.contains('open');
-  if (willOpen && lyrics) lyrics.classList.remove('open');
+  if (willOpen && lyrics) {
+    lyrics.classList.remove('open');
+    lyrics.setAttribute('aria-hidden', 'true');
+    const lBtn = document.getElementById('lyricsBtn');
+    if (lBtn) lBtn.classList.remove('active');
+  }
   panel.classList.toggle('open', willOpen);
   panel.setAttribute('aria-hidden', String(!willOpen));
   if (btn) btn.classList.toggle('active', willOpen);

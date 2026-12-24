@@ -4,24 +4,43 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SpoFlix - Müzik Dinle</title>
-    <meta name="theme-color" content="#030303">
+    <meta name="theme-color" content="#05060b">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script>
         var isTvUA = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(navigator.userAgent || '');
         if (isTvUA) {
-            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-ytm-v8">');
+            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-liquid-glass">');
         } else {
-            document.write('<link rel="stylesheet" href="style.css?v=20261224-ytm-v8">');
+            document.write('<link rel="stylesheet" href="style.css?v=20261224-liquid-glass">');
         }
     </script>
 </head>
 <body>
 
+    <!-- Canlı Liquid Glass Arka Plan (Camların ışığı kıracağı aurora küreleri) -->
+    <div class="lg-backdrop" aria-hidden="true">
+        <div class="lg-orb lg-orb-1"></div>
+        <div class="lg-orb lg-orb-2"></div>
+        <div class="lg-orb lg-orb-3"></div>
+        <div class="lg-orb lg-orb-4"></div>
+        <div class="lg-grain"></div>
+    </div>
+
+    <svg class="lg-svg-defs" aria-hidden="true" width="0" height="0">
+        <defs>
+            <filter id="lg-refract" x="-10%" y="-10%" width="120%" height="120%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.012 0.016" numOctaves="2" seed="7" result="noise"/>
+                <feGaussianBlur in="noise" stdDeviation="2.4" result="softNoise"/>
+                <feDisplacementMap in="SourceGraphic" in2="softNoise" scale="10" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+        </defs>
+    </svg>
+
     <div class="app-container">
-        <!-- Sol Kenar Çubuğu -->
-        <aside class="sidebar" aria-label="Ana menü">
+        <!-- Sol Yüzen Cam Kenar Çubuğu -->
+        <aside class="sidebar lg-glass" aria-label="Ana menü">
             <button type="button" class="logo" onclick="navigateTo('home')" aria-label="SpoFlix Ana Sayfa">
                 <span class="logo-mark" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
@@ -57,7 +76,7 @@
                 </button>
             </nav>
 
-            <!-- Kompakt Ses Modu Seçicisi -->
+            <!-- Kompakt Cam Ses Modu Seçicisi -->
             <div class="sidebar-footer">
                 <div class="sidebar-mode-label">SES MODU</div>
                 <div class="sidebar-mode-pills" role="group" aria-label="Ses modu seçimi">
@@ -71,7 +90,7 @@
 
         <!-- Ana İçerik -->
         <main class="main-wrapper">
-            <header class="header">
+            <header class="header lg-glass">
                 <div class="header-leading">
                     <button class="header-home-button" type="button" onclick="navigateTo('home')" aria-label="Ana sayfaya dön" title="Ana sayfa">
                         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
@@ -88,7 +107,7 @@
                         <button type="button" class="header-action-btn" onclick="toggleAudioModes()" title="Ses Modları" aria-label="Ses Modları" aria-expanded="false" id="headerAudioModesBtn">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M4 10h2v4H4v-4zm4-3h2v10H8V7zm4-4h2v18h-2V3zm4 7h2v4h-2v-4zm4-3h2v10h-2V7z"/></svg>
                         </button>
-                        <div id="headerAudioModesMenu" class="header-audio-modes-menu" hidden>
+                        <div id="headerAudioModesMenu" class="header-audio-modes-menu lg-glass-strong" hidden>
                             <span class="audio-modes-label">SES MODU</span>
                             <button type="button" class="audio-mode-option active" data-audio-mode="normal" onclick="setAudioMode('normal'); toggleAudioModes();">
                                 <span>Standart</span>
@@ -116,7 +135,7 @@
                         <button id="profileButton" class="profile-button" onclick="toggleProfileMenu()" aria-label="Profil menüsü" aria-expanded="false">
                             <span id="profileInitial">U</span>
                         </button>
-                        <div id="profileMenu" class="profile-menu" hidden>
+                        <div id="profileMenu" class="profile-menu lg-glass-strong" hidden>
                             <div class="profile-menu-head">
                                 <strong id="profileName">Misafir</strong>
                                 <span id="profileStatus">Hesap açılmadı</span>
@@ -135,10 +154,10 @@
             <div id="mainContent" class="main-content">
                 <!-- Ana Sayfa -->
                 <section id="view-home" class="view active">
-                    <div class="hero-section">
+                    <div class="hero-section lg-glass-card">
                         <div id="heroParticles" class="hero-particles" aria-hidden="true"></div>
                         <div class="hero-content">
-                            <span class="hero-eyebrow">SPOFLIX · MÜZİK KEŞFİ</span>
+                            <span class="hero-eyebrow">SPOFLIX · LIQUID GLASS</span>
                             <h1 class="hero-title">Müziğini keşfet</h1>
                             <p class="hero-description">YouTube'da Türkiye'nin öne çıkan şarkılarını kesintisiz dinle.</p>
                             <p class="tv-remote-hint">Uzaktan kumanda: ok tuşlarıyla gezin · OK ile seç · Geri: ana sayfa</p>
@@ -171,7 +190,7 @@
 
                 <!-- Çalma Listesi -->
                 <section id="view-playlist" class="view">
-                    <div class="playlist-banner">
+                    <div class="playlist-banner lg-glass-card">
                         <div id="playlistArt" class="playlist-art">
                             <span id="playlistEmoji">🎵</span>
                         </div>
@@ -209,7 +228,7 @@
 
                 <!-- Beğenilenler -->
                 <section id="view-liked" class="view">
-                    <div class="playlist-banner liked-banner">
+                    <div class="playlist-banner liked-banner lg-glass-card">
                         <div class="playlist-art liked-art">
                             <svg viewBox="0 0 24 24" width="60" height="60" fill="currentColor" aria-hidden="true">
                                 <path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
@@ -242,8 +261,8 @@
         </main>
     </div>
 
-    <!-- Alt Oynatıcı Barı (Modern YouTube Music Dock) -->
-    <footer id="playerRoot" class="player player-hidden" style="display:none !important;">
+    <!-- Alt Yüzen Liquid Glass Oynatıcı Kapsülü -->
+    <footer id="playerRoot" class="player player-hidden lg-glass-pill" style="display:none !important;">
         <div class="progress-top-wrap" id="progressBar" onmousedown="startSeek(event)" title="İlerleme">
             <div class="progress-bar">
                 <div id="progressFill" class="progress-fill progress-bar-fill"></div>
@@ -252,7 +271,7 @@
 
         <div class="player-left">
             <div id="playerArt" class="player-art">
-                <img id="playerArtImg" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23212121' width='100' height='100'/><text y='60' x='32' font-size='38'>🎵</text></svg>" alt="">
+                <img id="playerArtImg" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23181924' width='100' height='100'/><text y='60' x='32' font-size='38'>🎵</text></svg>" alt="">
             </div>
             <div class="player-info">
                 <div id="playerTrackName" class="player-track">SpoFlix'e Hoşgeldiniz</div>
@@ -309,7 +328,7 @@
         </div>
 
         <!-- Şarkı Sözleri Paneli -->
-        <aside id="lyricsPanel" class="side-drawer lyrics-panel" aria-hidden="true">
+        <aside id="lyricsPanel" class="side-drawer lyrics-panel lg-glass-strong" aria-hidden="true">
             <div class="lyrics-panel-header">
                 <strong id="lyricsTitle">Şarkı Sözleri</strong>
                 <div class="lyrics-tools">
@@ -321,7 +340,7 @@
         </aside>
 
         <!-- Sıradakiler (Queue) Paneli -->
-        <aside id="queuePanel" class="side-drawer queue-panel" aria-hidden="true">
+        <aside id="queuePanel" class="side-drawer queue-panel lg-glass-strong" aria-hidden="true">
             <div class="lyrics-panel-header">
                 <strong>Sıradakiler</strong>
                 <div class="lyrics-tools">
@@ -334,7 +353,7 @@
     </footer>
 
     <!-- Özel Sağ-Tık / Üç Nokta Şarkı Menüsü -->
-    <div id="trackContextMenu" class="context-menu" hidden role="menu">
+    <div id="trackContextMenu" class="context-menu lg-glass-strong" hidden role="menu">
         <button type="button" class="context-menu-item" role="menuitem" onclick="contextMenuAction('play')">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z"/></svg>
             <span>Şimdi çal</span>
@@ -359,8 +378,8 @@
         <input type="text" id="mobileSearchInput" class="mobile-search-input" placeholder="Ne dinlemek istersin?" value="" onkeydown="handleMobileSearch(event)" autocomplete="off">
     </div>
 
-    <!-- Mobil Alt Navigasyon -->
-    <nav class="mobile-nav" aria-label="Mobil menü">
+    <!-- Mobil Yüzen Cam Alt Navigasyon -->
+    <nav class="mobile-nav lg-glass-pill" aria-label="Mobil menü">
         <button class="mobile-nav-item active" data-view="home" onclick="navigateTo('home')">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2 3 10.4V20a1 1 0 0 0 1 1h5.5v-6h5v6H20a1 1 0 0 0 1-1v-9.6l-9-7.2z"/></svg>
             <span>Ana Sayfa</span>
@@ -380,11 +399,11 @@
     </nav>
 
     <!-- Bildirim (Toast) -->
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="toast" class="toast lg-glass-strong" role="status" aria-live="polite"></div>
 
     <!-- Hesap Modalı -->
     <div id="loginModal" class="account-modal" hidden>
-        <div class="account-dialog" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+        <div class="account-dialog lg-glass-strong" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
             <button type="button" class="account-close" onclick="closeLogin()" aria-label="Kapat">&times;</button>
             <span class="account-kicker">SpoFlix hesabı</span>
             <h2 id="accountTitle">Profiline devam et</h2>
@@ -401,7 +420,7 @@
 
     <!-- Ayarlar Modalı -->
     <div id="settingsModal" class="account-modal" hidden>
-        <div class="account-dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="account-dialog settings-dialog lg-glass-strong" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
             <button type="button" class="account-close" onclick="closeSettings()" aria-label="Kapat">&times;</button>
             <span class="account-kicker">SpoFlix</span>
             <h2 id="settingsTitle">Ayarlar</h2>
@@ -491,10 +510,10 @@
             var appScript = document.createElement('script');
             if (isTvBrowser) {
                 var polyfillScript = document.createElement('script');
-                polyfillScript.src = 'tv-polyfills.js?v=20261224-ytm-v8';
+                polyfillScript.src = 'tv-polyfills.js?v=20261224-liquid-glass';
                 document.body.appendChild(polyfillScript);
             }
-            appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-ytm-v8' : 'app.js?v=20261224-ytm-v8';
+            appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-liquid-glass' : 'app.js?v=20261224-liquid-glass';
             document.body.appendChild(appScript);
         }());
     </script>

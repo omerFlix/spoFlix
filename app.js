@@ -2719,3 +2719,17 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeTrackContextMenu();
 });
 document.addEventListener('scroll', () => closeTrackContextMenu(), true);
+
+
+/* Liquid Glass Specular Pointer Glare */
+(function initLiquidGlassPointer() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.addEventListener('pointermove', function (e) {
+        var card = e.target && e.target.closest ? e.target.closest('.yt-trend-card, .track-card') : null;
+        if (!card) return;
+        var rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        card.style.setProperty('--mx', ((e.clientX - rect.left) / rect.width * 100).toFixed(1) + '%');
+        card.style.setProperty('--my', ((e.clientY - rect.top) / rect.height * 100).toFixed(1) + '%');
+    }, { passive: true });
+}());

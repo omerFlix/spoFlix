@@ -123,8 +123,8 @@ async function searchViaYouTubeHtml(query, limit) {
       v.lengthText?.runs?.map((r) => r.text).join('') ||
       '';
     const thumbs = v.thumbnail?.thumbnails || [];
-    const artwork = thumbs.length ? thumbs[thumbs.length - 1].url : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
-    const artworkSmall = thumbs[0]?.url || `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+    const artwork = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+    const artworkSmall = `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
 
     items.push({
       id: `youtube_${videoId}`,
@@ -169,8 +169,8 @@ async function searchViaPiped(query, limit) {
             name: item.title || 'Bilinmeyen Video',
             artist: item.uploaderName || 'YouTube',
             album: 'YouTube',
-            artwork: item.thumbnail || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-            artworkSmall: item.thumbnail || `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
+            artwork: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+            artworkSmall: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
             previewUrl: '',
             duration: Number(item.duration) > 0 ? Number(item.duration) : 0,
             source: 'youtube',
@@ -225,8 +225,8 @@ async function searchViaOfficialApi(query, limit, apiKey) {
     name: item.snippet.title,
     artist: item.snippet.channelTitle,
     album: 'YouTube',
-    artwork: item.snippet.thumbnails?.high?.url || '',
-    artworkSmall: item.snippet.thumbnails?.medium?.url || '',
+    artwork: `https://i.ytimg.com/vi/${item.id.videoId}/hqdefault.jpg`,
+    artworkSmall: `https://i.ytimg.com/vi/${item.id.videoId}/mqdefault.jpg`,
     previewUrl: '',
     duration: durations.get(item.id.videoId) || 0,
     source: 'youtube',

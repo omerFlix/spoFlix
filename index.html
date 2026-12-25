@@ -11,9 +11,9 @@
     <script>
         var isTvUA = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(navigator.userAgent || '');
         if (isTvUA) {
-            document.write('<link rel="stylesheet" href="style-tv.css?v=20261224-karaoke-board">');
+            document.write('<link rel="stylesheet" href="style-tv.css?v=20261225-deep-fix">');
         } else {
-            document.write('<link rel="stylesheet" href="style.css?v=20261224-karaoke-board">');
+            document.write('<link rel="stylesheet" href="style.css?v=20261225-deep-fix">');
         }
     </script>
 </head>
@@ -75,17 +75,6 @@
                     <span id="likedCount" class="nav-badge">0 şarkı</span>
                 </button>
             </nav>
-
-            <!-- Kompakt Cam Ses Modu Seçicisi -->
-            <div class="sidebar-footer">
-                <div class="sidebar-mode-label">SES MODU</div>
-                <div class="sidebar-mode-pills" role="group" aria-label="Ses modu seçimi">
-                    <button type="button" class="sidebar-mode-pill audio-mode-option active" data-audio-mode="normal" onclick="setAudioMode('normal')">Standart</button>
-                    <button type="button" class="sidebar-mode-pill audio-mode-option" data-audio-mode="bass" onclick="setAudioMode('bass')">Bas</button>
-                    <button type="button" class="sidebar-mode-pill audio-mode-option" data-audio-mode="nightcore" onclick="setAudioMode('nightcore')">NC</button>
-                </div>
-                <p class="sidebar-mode-hint">YouTube akışında hız, yerel dosyalarda EQ uygulanır.</p>
-            </div>
         </aside>
 
         <!-- Ana İçerik -->
@@ -103,24 +92,6 @@
                 </div>
 
                 <div class="header-actions">
-                    <div class="header-modes-area">
-                        <button type="button" class="header-action-btn" onclick="toggleAudioModes()" title="Ses Modları" aria-label="Ses Modları" aria-expanded="false" id="headerAudioModesBtn">
-                            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M4 10h2v4H4v-4zm4-3h2v10H8V7zm4-4h2v18h-2V3zm4 7h2v4h-2v-4zm4-3h2v10h-2V7z"/></svg>
-                        </button>
-                        <div id="headerAudioModesMenu" class="header-audio-modes-menu lg-glass-strong" hidden>
-                            <span class="audio-modes-label">SES MODU</span>
-                            <button type="button" class="audio-mode-option active" data-audio-mode="normal" onclick="setAudioMode('normal'); toggleAudioModes();">
-                                <span>Standart</span>
-                            </button>
-                            <button type="button" class="audio-mode-option" data-audio-mode="bass" onclick="setAudioMode('bass'); toggleAudioModes();">
-                                <span>⚡ Bas Artırma (EQ)</span>
-                            </button>
-                            <button type="button" class="audio-mode-option" data-audio-mode="nightcore" onclick="setAudioMode('nightcore'); toggleAudioModes();">
-                                <span>🌙 Nightcore (Hızlı)</span>
-                            </button>
-                        </div>
-                    </div>
-
                     <button type="button" id="boardModeBtn" class="header-action-btn board-mode-btn" onclick="toggleBoardMode()" title="Akıllı Tahta Modu" aria-label="Akıllı Tahta Modu" aria-pressed="false">
                         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
                     </button>
@@ -444,18 +415,6 @@
             </div>
 
             <div class="settings-row settings-choice-row">
-                <div>
-                    <strong>Ses Modu</strong>
-                    <span class="settings-help-inline">YouTube'da hız, yerel kaynaklarda EQ çalışır.</span>
-                </div>
-                <div class="settings-mode-btns">
-                    <button type="button" class="settings-mode-btn" data-mode="normal" onclick="setAudioMode('normal')">Normal</button>
-                    <button type="button" class="settings-mode-btn" data-mode="bass" onclick="setAudioMode('bass')">⚡ Bas</button>
-                    <button type="button" class="settings-mode-btn" data-mode="nightcore" onclick="setAudioMode('nightcore')">🌙 Nightcore</button>
-                </div>
-            </div>
-
-            <div class="settings-row settings-choice-row">
                 <strong>Sessiz</strong>
                 <button type="button" id="settingsMuteButton" class="settings-switch" onclick="toggleSettingsMute()" aria-pressed="false">Kapalı</button>
             </div>
@@ -520,10 +479,10 @@
             var appScript = document.createElement('script');
             if (isTvBrowser) {
                 var polyfillScript = document.createElement('script');
-                polyfillScript.src = 'tv-polyfills.js?v=20261224-karaoke-board';
+                polyfillScript.src = 'tv-polyfills.js?v=20261225-deep-fix';
                 document.body.appendChild(polyfillScript);
             }
-            appScript.src = isTvBrowser ? 'app-tv.js?v=20261224-karaoke-board' : 'app.js?v=20261224-karaoke-board';
+            appScript.src = isTvBrowser ? 'app-tv.js?v=20261225-deep-fix' : 'app.js?v=20261225-deep-fix';
             document.body.appendChild(appScript);
         }());
     </script>

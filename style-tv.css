@@ -2584,6 +2584,158 @@ body.board-mode #lyricsPanel.is-fullscreen .lyric-line {
   }
 }
 
+/* ============================================================================
+   Deep Audit Fixes (2026-12-25) & Typing / Reveal Animations
+   1. Fix .track-list-art img (was 44x25 px instead of crisp 44x44 square!)
+   2. Fix .toast overlapping header search bar (move below capsule header)
+   3. Smooth cover image fade-in + shimmer hero text + typing search glow
+   ============================================================================ */
+
+/* 1. Square Track List Covers (Search Results & Beğenilenler) */
+.track-list-art {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
+  display: block;
+}
+
+.track-list-art img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  display: block !important;
+  border-radius: 10px;
+}
+
+/* Smooth fade-in for cover images */
+.yt-trend-card-art img,
+.track-card-art img,
+.track-list-art img,
+.queue-item img {
+  opacity: 0.92;
+  transition: opacity 0.32s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.yt-trend-card-art img.is-loaded,
+.track-card-art img.is-loaded,
+.track-list-art img.is-loaded,
+.queue-item img.is-loaded {
+  opacity: 1;
+}
+
+/* 2. Toast Positioned Cleanly Below Floating Header Capsule (Zero Overlap!) */
+.toast {
+  top: 90px !important;
+  max-width: min(560px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.toast.youtube-playback-fallback {
+  border-color: rgba(255, 59, 92, 0.44);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52), 0 0 24px rgba(255, 59, 92, 0.22);
+}
+
+@media (max-width: 900px) {
+  .toast {
+    top: 76px !important;
+    padding: 10px 16px;
+    font-size: 12.5px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+/* 3. Typing / Shimmer / Reveal Animations */
+.hero-title {
+  background: linear-gradient(
+    110deg,
+    #ffffff 0%,
+    #ffffff 32%,
+    #ffd1dc 48%,
+    #c4b5fd 62%,
+    #ffffff 78%,
+    #ffffff 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: lgTitleShimmer 6.5s ease-in-out infinite, lgTypingReveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+body.theme-light .hero-title {
+  background: linear-gradient(
+    110deg,
+    #0f172a 0%,
+    #0f172a 32%,
+    #e11d48 50%,
+    #6366f1 66%,
+    #0f172a 82%,
+    #0f172a 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-eyebrow {
+  animation: lgSlideRight 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.hero-description {
+  animation: lgFadeUp 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+}
+
+/* Typing glow pulse on search capsule while user types */
+.header-search.search-typing {
+  border-color: rgba(255, 59, 92, 0.55);
+  box-shadow: 0 0 0 4px rgba(255, 59, 92, 0.16), 0 0 26px rgba(124, 92, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  animation: lgSearchPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes lgTitleShimmer {
+  0%   { background-position: 100% 50%; }
+  50%  { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+
+@keyframes lgTypingReveal {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); letter-spacing: -0.02em; }
+  to   { opacity: 1; transform: translateY(0) scale(1); letter-spacing: -0.04em; }
+}
+
+@keyframes lgSlideRight {
+  from { opacity: 0; transform: translateX(-14px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes lgFadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes lgSearchPulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(255, 59, 92, 0.14), 0 0 18px rgba(124, 92, 255, 0.22); }
+  50%      { box-shadow: 0 0 0 5px rgba(255, 59, 92, 0.24), 0 0 28px rgba(124, 92, 255, 0.36); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-title, .hero-eyebrow, .hero-description, .header-search.search-typing {
+    animation: none !important;
+  }
+}
+
 
 /* ============================================================
    Tizen 3.0 / Chromium M47 compatibility layer (generated)

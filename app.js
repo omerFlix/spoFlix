@@ -16,7 +16,7 @@ const state = {
   lyricLines: [], lyricTrackId: null, activeLyricIndex: -1, lyricRequestId: 0,
   rawLyricsForAnimation: '',
   lyricsProvider: ['betterlyrics', 'spicy', 'lrclib'].includes(localStorage.getItem('spoflix_lyrics_provider')) ? localStorage.getItem('spoflix_lyrics_provider') : 'betterlyrics',
-  audioMode: ['normal', 'bass', 'nightcore'].includes(localStorage.getItem('spoflix_audio_mode')) ? localStorage.getItem('spoflix_audio_mode') : 'normal',
+  audioMode: 'normal',
   audioQuality: localStorage.getItem('spoflix_audio_quality') || 'medium',
   searchQuery: '',
   unplayableYouTubeIds: new Set(),
@@ -237,15 +237,7 @@ function applyVolumeSettings() {
   updateVolumeUI();
 }
 
-function toggleAudioModes() {
-  const headerMenu = document.getElementById('headerAudioModesMenu');
-  const button = document.getElementById('headerAudioModesBtn');
-  if (!headerMenu) return;
-
-  headerMenu.hidden = !headerMenu.hidden;
-  button?.setAttribute('aria-expanded', String(!headerMenu.hidden));
-  updateAudioModeUI();
-}
+function toggleAudioModes() {}
 
 function updateAudioModeUI() {
   document.querySelectorAll('.audio-mode-option').forEach((option) => {
@@ -258,24 +250,7 @@ function updateAudioModeUI() {
   if (modeSelect) modeSelect.value = state.audioMode;
 }
 
-function setAudioMode(mode) {
-  const allowedModes = ['normal', 'bass', 'nightcore'];
-  if (!allowedModes.includes(mode)) return;
-  initAudioEngine();
-  state.audioMode = mode;
-  localStorage.setItem('spoflix_audio_mode', mode);
-
-  applyAudioModeSettings();
-  applyVolumeSettings();
-  updateAudioModeUI();
-
-  const modeNames = {
-    normal: 'Standart',
-    bass: 'Bas Artırma (Bass Boost)',
-    nightcore: 'Nightcore 🌙'
-  };
-  if (mode === 'bass' && state.playbackMode === 'youtube') { showToast('Bas Modu seçildi (Not: YouTube iframe EQ engellidir; yerel/HTML5 şarkılarda anında uygulanır)'); } else { showToast('Ses Modu: ' + (modeNames[mode] || mode)); }
-}
+function setAudioMode() { state.audioMode = 'normal'; try { localStorage.removeItem('spoflix_audio_mode'); } catch (_) {} }
 
 function startAudioMotion() {
   initAudioEngine();
@@ -2859,4 +2834,118 @@ document.addEventListener('scroll', () => closeTrackContextMenu(), true);
         card.style.setProperty('--mx', ((e.clientX - rect.left) / rect.width * 100).toFixed(1) + '%');
         card.style.setProperty('--my', ((e.clientY - rect.top) / rect.height * 100).toFixed(1) + '%');
     }, { passive: true });
+}());
+
+
+/* ============================================================================
+   Global YouTube Cover Auto-Recovery (fixes 404 maxresdefault & 120x90 stubs)
+   ============================================================================ */
+(function initCoverAutoRecovery() {
+  function extractYtId(url) {
+    if (!url || typeof url !== 'string') return '';
+    var m = url.match(/i\.ytimg\.com\/vi(?:_webp)?\/([a-zA-Z0-9_-]{6,15})\//);
+    return m ? m[1] : '';
+  }
+
+  function nextFallbackUrl(img) {
+    var src = img.getAttribute('src') || img.src || '';
+    var vid = extractYtId(src);
+    if (!vid) return null;
+    var step = Number(img.dataset.coverFallbackStep || '0');
+    var candidates = [
+      'https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg',
+      'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg',
+      'https://i.ytimg.com/vi/' + vid + '/default.jpg'
+    ];
+    while (step < candidates.length) {
+      var next = candidates[step];
+      step += 1;
+      if (next !== src) {
+        img.dataset.coverFallbackStep = String(step);
+        return next;
+      }
+    }
+    return null;
+  }
+
+  document.addEventListener('error', function (e) {
+    var el = e.target;
+    if (!el || el.tagName !== 'IMG') return;
+    var next = nextFallbackUrl(el);
+    if (next) {
+      el.src = next;
+    } else if (!el.dataset.defaultApplied && typeof getDefaultArtwork === 'function') {
+      el.dataset.defaultApplied = '1';
+      el.src = getDefaultArtwork();
+    }
+  }, true);
+
+  document.addEventListener('load', function (e) {
+    var el = e.target;
+    if (!el || el.tagName !== 'IMG') return;
+    // Catch YouTube's infamous 120x90 grey "no thumbnail" stub
+    var src = el.getAttribute('src') || el.src || '';
+    if (src.indexOf('i.ytimg.com/vi/') !== -1 && el.naturalWidth > 0 && el.naturalWidth <= 120) {
+      var next = nextFallbackUrl(el);
+      if (next && src.indexOf('/default.jpg') === -1) {
+        el.src = next;
+      }
+    }
+    el.classList.add('is-loaded');
+  }, true);
+}());
+
+/* ============================================================================
+   Animated Typewriter Search Placeholder & Typing Micro-Interactions
+   ============================================================================ */
+(function initTypewriterSearch() {
+  var input = document.getElementById('searchInput');
+  if (!input) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  var phrases = [
+    'Semicenk ara...',
+    'Manifest Snap ara...',
+    'Lvbel C5 ara...',
+    'Motive ara...',
+    'Şarkı, sanatçı veya albüm ara...'
+  ];
+  var pIdx = 0;
+  var cIdx = 0;
+  var deleting = false;
+  var paused = false;
+
+  input.addEventListener('focus', function () { paused = true; });
+  input.addEventListener('blur', function () { paused = input.value.length > 0; });
+  input.addEventListener('input', function () {
+    paused = input.value.length > 0;
+    var wrap = document.getElementById('headerSearch');
+    if (wrap) wrap.classList.toggle('search-typing', input.value.length > 0);
+  });
+
+  function step() {
+    if (!paused && document.activeElement !== input && !input.value) {
+      var word = phrases[pIdx];
+      if (!deleting) {
+        cIdx += 1;
+        input.setAttribute('placeholder', word.slice(0, cIdx) + '|');
+        if (cIdx >= word.length) {
+          deleting = true;
+          return setTimeout(step, 1750);
+        }
+        return setTimeout(step, 72 + Math.random() * 45);
+      } else {
+        cIdx -= 1;
+        input.setAttribute('placeholder', word.slice(0, Math.max(0, cIdx)) + '|');
+        if (cIdx <= 0) {
+          deleting = false;
+          pIdx = (pIdx + 1) % phrases.length;
+          return setTimeout(step, 380);
+        }
+        return setTimeout(step, 38);
+      }
+    }
+    return setTimeout(step, 600);
+  }
+  setTimeout(step, 1100);
 }());

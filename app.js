@@ -1017,7 +1017,8 @@ async function loadLyricsForTrack(track) {
   const requestId = ++state.lyricRequestId;
   const lyricTrackId = track.id;
   title.textContent = track.name;
-  content.innerHTML = '<div class="lyrics-loading">Şarkı sözleri yükleniyor...</div>';
+  setLyricsBadge('Yükleniyor...', 'loading');
+    content.innerHTML = '<div class="lyrics-loading">Şarkı sözleri yükleniyor...</div>';
   state.lyricLines = [];
   state.rawLyricsForAnimation = '';
   cancelAnimationFrame(lyricsAnimationFrame);
@@ -1053,6 +1054,7 @@ async function loadLyricsForTrack(track) {
         rawLyricsForAnimation = data.syncedLyrics;
         state.lyricLines = parseSyncedLyrics(data.syncedLyrics);
       } else if (data.plainLyrics?.trim()) {
+        setLyricsBadge('Düz metin', 'plain');
         content.innerHTML = `<div class="lyrics-plain">${escapeHtml(data.plainLyrics.trim()).replace(/\\n/g, '<br>')}</div><div class="lyrics-note">${escapeHtml(data._source || 'Zaman kodlu söz bulunamadı.')}</div>`;
       }
       if (data._source) credit = `<div class="lyrics-note">${escapeHtml(data._source)}</div>`;
@@ -1063,6 +1065,7 @@ async function loadLyricsForTrack(track) {
         state.lyricLines = parseSyncedLyrics(data.syncedLyrics);
       }
       else if (data.plainLyrics?.trim()) {
+        setLyricsBadge('Düz metin', 'plain');
         content.innerHTML = `<div class="lyrics-plain">${escapeHtml(data.plainLyrics.trim()).replace(/\\n/g, '<br>')}</div><div class="lyrics-note">Zaman kodlu söz bulunamadı.</div>`;
       } else throw new Error('Bu parça için söz bulunamadı.');
       if (data._source) credit = `<div class="lyrics-note">${escapeHtml(data._source)}</div>`;
@@ -1080,14 +1083,16 @@ async function loadLyricsForTrack(track) {
           renderLyrics();
           syncLyrics(getPlaybackTime());
         } else {
-          content.innerHTML = '<div class="lyrics-empty">Animasyonlu şarkı sözleri yüklenemedi. Konsolda Braccato hatası bulunabilir.</div>';
+          setLyricsBadge('Söz yok', 'empty');
+          content.innerHTML = '<div class="lyrics-empty">Şarkı sözleri şu an yüklenemedi. Başka bir sürüm deneyebilirsin.</div>';
         }
       }
     }
     if (credit) content.insertAdjacentHTML('beforeend', credit);
   } catch (error) {
     if (requestId === state.lyricRequestId) {
-      content.innerHTML = `<div class="lyrics-empty">${escapeHtml(error.message || 'Şarkı sözleri yüklenemedi.')}</div>`;
+      setLyricsBadge('Söz yok', 'empty');
+      content.innerHTML = `<div class="lyrics-empty">${escapeHtml(error.message || 'Bu şarkı için söz bulunamadı.')}</div>`;
     }
   } finally {
     clearTimeout(timeoutId);
@@ -1285,12 +1290,22 @@ function buildLyricWordsHtml(text) {
   ).join(' ');
 }
 
+
+function setLyricsBadge(label, mode) {
+  const syncEl = document.querySelector('#lyricsPanel .lyrics-sync-status');
+  if (!syncEl) return;
+  syncEl.textContent = label || '';
+  syncEl.style.display = label ? '' : 'none';
+  syncEl.classList.toggle('is-plain', mode === 'plain');
+  syncEl.classList.toggle('is-empty', mode === 'empty');
+  syncEl.classList.toggle('is-loading', mode === 'loading');
+}
+
 function renderLyrics() {
   cancelAnimationFrame(lyricsAnimationFrame);
   stopKaraokeLoop();
   const content = document.getElementById('lyricsContent');
-  const syncEl = document.querySelector('#lyricsPanel .lyrics-sync-status');
-  if (syncEl) syncEl.textContent = (state.lyricLines && state.lyricLines.length) ? 'Canlı senkron' : 'Söz bulunamadı';
+  setLyricsBadge((state.lyricLines && state.lyricLines.length) ? 'Canlı senkron' : 'Söz yok', (state.lyricLines && state.lyricLines.length) ? 'sync' : 'empty');
   if (!content) return;
   content.innerHTML = state.lyricLines.map((line, index) =>
     `<button type="button" class="lyric-line" data-lyric-index="${index}" onclick="seekToLyric(${line.time})">${buildLyricWordsHtml(line.text)}</button>`
@@ -1484,12 +1499,17 @@ function getEventClientX(e) {
 // ── Volume ──
 let isDraggingVolume = false;
 function startVolumeDrag(e) {
+  if (e && e.cancelable && (e.pointerType === 'touch' || e.type === 'touchstart')) e.preventDefault();
   isDraggingVolume = true;
   updateVolumeFromEvent(e);
+  window.addEventListener('pointermove', handleVolumeDrag, { passive: false });
+  window.addEventListener('pointerup', stopVolumeDrag);
+  window.addEventListener('pointercancel', stopVolumeDrag);
   window.addEventListener('mousemove', handleVolumeDrag);
   window.addEventListener('mouseup', stopVolumeDrag);
   window.addEventListener('touchmove', handleVolumeDrag, { passive: false });
   window.addEventListener('touchend', stopVolumeDrag);
+  window.addEventListener('touchcancel', stopVolumeDrag);
 }
 function handleVolumeDrag(e) {
   if (isDraggingVolume) {
@@ -1499,15 +1519,20 @@ function handleVolumeDrag(e) {
 }
 function stopVolumeDrag() {
   isDraggingVolume = false;
+  window.removeEventListener('pointermove', handleVolumeDrag);
+  window.removeEventListener('pointerup', stopVolumeDrag);
+  window.removeEventListener('pointercancel', stopVolumeDrag);
   window.removeEventListener('mousemove', handleVolumeDrag);
   window.removeEventListener('mouseup', stopVolumeDrag);
   window.removeEventListener('touchmove', handleVolumeDrag);
   window.removeEventListener('touchend', stopVolumeDrag);
+  window.removeEventListener('touchcancel', stopVolumeDrag);
 }
 // ── Progress Bar ──
 function startSeek(e) {
+  if (e && e.cancelable && (e.pointerType === 'touch' || e.type === 'touchstart')) e.preventDefault();
   state.isSeeking = true;
-  const duration = audio.duration || 0;
+  const duration = (state.playbackMode === 'youtube' && ytPlayer?.getDuration) ? (Number(ytPlayer.getDuration()) || 0) : (audio.duration || 0);
   const onMove = (evt) => {
     if (!state.isSeeking) return;
     if (evt.cancelable) evt.preventDefault();
@@ -1522,16 +1547,31 @@ function startSeek(e) {
   const onUp = (evt) => {
     state.isSeeking = false;
     seekTo(evt);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
     window.removeEventListener('mousemove', onMove);
     window.removeEventListener('mouseup', onUp);
     window.removeEventListener('touchmove', onMove);
     window.removeEventListener('touchend', onUp);
+    window.removeEventListener('touchcancel', onUp);
   };
+  window.addEventListener('pointermove', onMove, { passive: false });
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
   window.addEventListener('mousemove', onMove);
   window.addEventListener('mouseup', onUp);
   window.addEventListener('touchmove', onMove, { passive: false });
   window.addEventListener('touchend', onUp);
+  window.addEventListener('touchcancel', onUp);
 }
+
+(function bindLegacyTouchSliders() {
+  var vb = document.getElementById('volumeBar');
+  if (vb) vb.addEventListener('touchstart', startVolumeDrag, { passive: false });
+  var pb = document.getElementById('progressBar');
+  if (pb) pb.addEventListener('touchstart', startSeek, { passive: false });
+}());
 
 audio.addEventListener('canplay', () => { state.audioReady = true; });
 

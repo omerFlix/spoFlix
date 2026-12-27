@@ -2735,3 +2735,198 @@ body.theme-light .hero-title {
     animation: none !important;
   }
 }
+
+/* ── Smart Board & Touchscreen Slider Fix ─────────────────────────────────── */
+#volumeBar,
+.volume-container,
+#progressBar,
+.progress-top-wrap {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.volume-container {
+  width: 96px;
+  padding: 14px 0;
+  cursor: pointer;
+}
+
+.volume-container .progress-bar {
+  height: 5px;
+  overflow: visible;
+}
+
+#volumeFill {
+  position: relative;
+}
+
+#volumeFill::after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(255, 59, 92, 0.45);
+  transition: transform 0.18s var(--ease-spring);
+}
+
+.volume-container:hover #volumeFill::after,
+.volume-container:active #volumeFill::after {
+  transform: translateY(-50%) scale(1.25);
+}
+
+body.board-mode .volume-container {
+  width: 132px;
+  padding: 18px 0;
+}
+
+body.board-mode .volume-container .progress-bar {
+  height: 8px;
+}
+
+body.board-mode #volumeFill::after {
+  width: 18px;
+  height: 18px;
+  right: -9px;
+}
+
+body.board-mode .progress-top-wrap {
+  height: 20px;
+}
+
+body.board-mode .progress-top-wrap .progress-bar {
+  height: 6px;
+}
+
+/* ============================================================================
+   Clarity, Contrast & Anti-Bleed Polish (v10 — 2026-12-27)
+   ============================================================================ */
+
+/* 1. Eliminate ghost bleed-through on Lyrics, Queue, Menus & Dialogs */
+.lg-glass-strong,
+#lyricsPanel,
+#queuePanel,
+#trackContextMenu,
+.profile-menu,
+.account-dialog {
+  background: linear-gradient(155deg, rgba(18, 20, 32, 0.97) 0%, rgba(11, 13, 22, 0.98) 100%) !important;
+  backdrop-filter: blur(42px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(42px) saturate(180%) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+
+body.theme-light .lg-glass-strong,
+body.theme-light #lyricsPanel,
+body.theme-light #queuePanel,
+body.theme-light #trackContextMenu,
+body.theme-light .profile-menu,
+body.theme-light .account-dialog {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.97) 0%, rgba(244, 246, 255, 0.98) 100%) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+/* 2. Honest Lyrics Badge States */
+.lyrics-sync-status.is-plain {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: rgba(240, 244, 255, 0.85);
+}
+
+.lyrics-sync-status.is-empty {
+  background: rgba(255, 91, 110, 0.16);
+  border-color: rgba(255, 91, 110, 0.34);
+  color: #ffc2c9;
+}
+
+.lyrics-sync-status.is-loading {
+  background: rgba(167, 139, 250, 0.18);
+  border-color: rgba(167, 139, 250, 0.36);
+  color: #ddd6fe;
+}
+
+body.theme-light .lyrics-sync-status.is-plain { color: #334155; background: rgba(15, 23, 42, 0.08); }
+body.theme-light .lyrics-sync-status.is-empty { color: #be123c; background: rgba(225, 29, 72, 0.10); }
+body.theme-light .lyrics-sync-status.is-loading { color: #5b21b6; background: rgba(124, 92, 255, 0.10); }
+
+/* 3. Fix Genre Cards (Unclipped Emojis + High-Contrast Scrim) */
+.genre-card {
+  height: 132px !important;
+  padding: 16px 18px 16px !important;
+}
+
+.genre-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    155deg,
+    rgba(0, 0, 0, 0.44) 0%,
+    rgba(0, 0, 0, 0.16) 55%,
+    rgba(0, 0, 0, 0.34) 100%
+  );
+}
+
+.genre-card-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  padding-bottom: 2px;
+}
+
+.genre-card-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffffff !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.52) !important;
+}
+
+.genre-card-emoji {
+  font-size: 30px !important;
+  line-height: 1.1 !important;
+  align-self: flex-end;
+  margin-bottom: 0 !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.38));
+}
+
+/* 4. Clear Pill Label for Akıllı Tahta Modu Button */
+.board-mode-btn {
+  width: auto !important;
+  padding: 0 13px !important;
+  gap: 6px;
+  border-radius: 9999px !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.board-mode-label {
+  display: inline;
+}
+
+/* Higher text contrast for better readability */
+:root {
+  --text-secondary: rgba(235, 240, 255, 0.82);
+  --text-muted: rgba(212, 220, 248, 0.62);
+}
+
+body.theme-light {
+  --text-secondary: rgba(15, 23, 42, 0.78);
+  --text-muted: rgba(15, 23, 42, 0.58);
+}
+
+@media (max-width: 900px) {
+  .board-mode-label { display: none; }
+  .genre-card { height: 112px !important; padding: 14px 14px 14px !important; }
+  .genre-card-title { font-size: 16px; }
+  .genre-card-emoji { font-size: 26px !important; }
+}

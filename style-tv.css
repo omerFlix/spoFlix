@@ -1841,6 +1841,45 @@ body.tv-mode .track-list-item:focus { outline: 3px solid #ff2d55; outline-offset
 }
 
 
+/* ── v12.1: Fixed Side Drawers Directly Under <body> (Escapes #playerRoot) ── */
+.side-drawer {
+  position: fixed !important;
+  right: 28px !important;
+  bottom: 106px !important;
+  width: min(396px, calc(100vw - 28px));
+  height: min(500px, calc(100vh - 170px));
+  z-index: 90 !important;
+}
+
+#lyricsPanel.is-fullscreen {
+  position: fixed !important;
+  top:0 !important;right:0 !important;bottom:0 !important;left:0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  z-index: 220 !important;
+}
+
+@media (max-width: 900px) {
+  .side-drawer {
+    left: 10px !important;
+    right: 10px !important;
+    bottom: 82px !important;
+    width: auto !important;
+    height: 68vh !important;
+  }
+  #lyricsPanel.is-fullscreen {
+    left: 0 !important;
+    right: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    height: 100dvh !important;
+  }
+}
+
+
 /* ============================================================
    Tizen 3.0 / Chromium M47 compatibility layer (generated)
    - No CSS custom properties: all var() resolved above

@@ -11,9 +11,9 @@
     <script>
         var isTvUA = /(SMART-TV|Tizen|Android TV|GoogleTV|BRAVIA|webOS)/i.test(navigator.userAgent || '');
         if (isTvUA) {
-            document.write('<link rel="stylesheet" href="style-tv.css?v=20261227-v12">');
+            document.write('<link rel="stylesheet" href="style-tv.css?v=20261227-v12-1">');
         } else {
-            document.write('<link rel="stylesheet" href="style.css?v=20261227-v12">');
+            document.write('<link rel="stylesheet" href="style.css?v=20261227-v12-1">');
         }
     </script>
 </head>
@@ -305,6 +305,8 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
             </button>
         </div>
+    </footer>
+
 
         <!-- Şarkı Sözleri Paneli -->
         <aside id="lyricsPanel" class="side-drawer lyrics-panel lg-glass-strong" aria-hidden="true">
@@ -359,6 +361,7 @@
             </div>
         </aside>
 
+
         <!-- Sıradakiler (Queue) Paneli -->
         <aside id="queuePanel" class="side-drawer queue-panel lg-glass-strong" aria-hidden="true">
             <div class="lyrics-panel-header">
@@ -370,7 +373,6 @@
             </div>
             <div id="queueList" class="queue-list"></div>
         </aside>
-    </footer>
 
     <!-- Özel Sağ-Tık / Üç Nokta Şarkı Menüsü -->
     <div id="trackContextMenu" class="context-menu lg-glass-strong" hidden role="menu">
@@ -518,10 +520,10 @@
             var appScript = document.createElement('script');
             if (isTvBrowser) {
                 var polyfillScript = document.createElement('script');
-                polyfillScript.src = 'tv-polyfills.js?v=20261227-v12';
+                polyfillScript.src = 'tv-polyfills.js?v=20261227-v12-1';
                 document.body.appendChild(polyfillScript);
             }
-            appScript.src = isTvBrowser ? 'app-tv.js?v=20261227-v12' : 'app.js?v=20261227-v12';
+            appScript.src = isTvBrowser ? 'app-tv.js?v=20261227-v12-1' : 'app.js?v=20261227-v12-1';
             document.body.appendChild(appScript);
         }());
     </script>

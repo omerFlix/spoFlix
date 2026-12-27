@@ -1704,8 +1704,7 @@ function toggleTheme() {
 function initTheme() {
   try {
     const savedTheme = localStorage.getItem('spoflix_theme');
-    const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
-    applyTheme(savedTheme || (prefersLight ? 'light' : 'dark'));
+    applyTheme(savedTheme === 'light' ? 'light' : 'dark');
   } catch (e) {
     applyTheme('dark');
   }
@@ -2989,3 +2988,63 @@ document.addEventListener('scroll', () => closeTrackContextMenu(), true);
   }
   setTimeout(step, 1100);
 }());
+
+
+/* ============================================================================
+   Lyrics Stage Sync (Blurred Album-Art Backdrop + Bottom Frosted Pill & Scrubber)
+   ============================================================================ */
+function syncLyricsStageUI() {
+  var panel = document.getElementById('lyricsPanel');
+  if (!panel) return;
+  var track = state.currentTrack;
+  if (track) {
+    var art = track.artwork || track.artworkSmall || '';
+    if (art) {
+      panel.style.setProperty('--lyrics-bg-art', 'url("' + art.replace(/"/g, '') + '")');
+    }
+    var tEl = document.getElementById('lyricsStageTrack');
+    var aEl = document.getElementById('lyricsStageArtist');
+    if (tEl) tEl.textContent = track.name || 'SpoFlix';
+    if (aEl) aEl.textContent = track.artist || '';
+  }
+  var ip = document.getElementById('lyricsIconPlay');
+  var ipause = document.getElementById('lyricsIconPause');
+  if (ip && ipause) {
+    ip.style.display = state.isPlaying ? 'none' : 'block';
+    ipause.style.display = state.isPlaying ? 'block' : 'none';
+  }
+  var cur = getPlaybackTime ? getPlaybackTime() : 0;
+  var dur = (state.playbackMode === 'youtube' && ytPlayer?.getDuration)
+    ? (Number(ytPlayer.getDuration()) || 0)
+    : (Number(audio.duration) || 0);
+  var fill = document.getElementById('lyricsStageFill');
+  if (fill && dur > 0) {
+    fill.style.width = Math.max(0, Math.min(100, (cur / dur) * 100)).toFixed(2) + '%';
+  }
+  var cEl = document.getElementById('lyricsStageCurrent');
+  var dEl = document.getElementById('lyricsStageTotal');
+  if (cEl && typeof formatTime === 'function') cEl.textContent = formatTime(cur);
+  if (dEl && typeof formatTime === 'function') dEl.textContent = formatTime(dur);
+}
+
+function seekFromLyricsBar(e) {
+  var bar = document.getElementById('lyricsStageBar');
+  if (!bar) return;
+  var rect = bar.getBoundingClientRect();
+  var cx = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+  var ratio = Math.max(0, Math.min(1, (cx - rect.left) / Math.max(1, rect.width)));
+  var dur = (state.playbackMode === 'youtube' && ytPlayer?.getDuration)
+    ? (Number(ytPlayer.getDuration()) || 0)
+    : (Number(audio.duration) || 0);
+  if (dur > 0 && typeof seekPlaybackTo === 'function') {
+    seekPlaybackTo(ratio * dur);
+    syncLyricsStageUI();
+  }
+}
+
+setInterval(function () {
+  var panel = document.getElementById('lyricsPanel');
+  if (panel && panel.classList.contains('open')) {
+    syncLyricsStageUI();
+  }
+}, 250);

@@ -1078,14 +1078,11 @@ async function loadLyricsForTrack(track) {
       // senkronize söz görünümüne düş.
       const enhanced = !isTvBrowser && rawLyricsForAnimation ? await renderBraccatoLyrics(rawLyricsForAnimation, requestId) : false;
       if (requestId !== state.lyricRequestId || state.currentTrack?.id !== lyricTrackId) return;
-      if (!enhanced) {
-        if (isTvBrowser) {
-          renderLyrics();
-          syncLyrics(getPlaybackTime());
-        } else {
-          setLyricsBadge('Söz yok', 'empty');
-          content.innerHTML = '<div class="lyrics-empty">Şarkı sözleri şu an yüklenemedi. Başka bir sürüm deneyebilirsin.</div>';
-        }
+      if (enhanced) {
+        setLyricsBadge('Canlı senkron', 'sync');
+      } else {
+        renderLyrics();
+        syncLyrics(getPlaybackTime());
       }
     }
     if (credit) content.insertAdjacentHTML('beforeend', credit);
@@ -1678,7 +1675,7 @@ function showYoutubePlaybackFallback(track, errorCode) {
   toast._timeout = setTimeout(() => toast.classList.remove('show', 'tv-playback-error', 'youtube-playback-fallback'), 15000);
   setTimeout(() => button.focus(), 0);
 }
-function formatTime(s) { if(!s||isNaN(s)) return '0:00'; const m=Math.floor(s/60),sec=Math.floor(s%60); return m+':'+sec.toString().padStart(2,'0'); }
+function formatTime(s) { if(!s||isNaN(s)||s<0) return '0:00'; const total=Math.floor(s),h=Math.floor(total/3600),m=Math.floor((total%3600)/60),sec=total%60; return h>0?(h+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')):(m+':'+String(sec).padStart(2,'0')); }
 function escapeHtml(s) { if(!s) return ''; const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
 function createHeroParticles() { const c=document.getElementById('heroParticles'); if(!c) return; c.innerHTML=''; for(let i=0;i<20;i++){ const p=document.createElement('div'); p.className='hero-particle'; p.style.left=Math.random()*100+'%'; p.style.top=Math.random()*100+'%'; p.style.animationDelay=Math.random()*6+'s'; p.style.animationDuration=(4+Math.random()*4)+'s'; p.style.width=(2+Math.random()*4)+'px'; p.style.height=p.style.width; c.appendChild(p); } }
 function applyTheme(themeName = 'dark') {
@@ -3006,6 +3003,13 @@ function syncLyricsStageUI() {
     var aEl = document.getElementById('lyricsStageArtist');
     if (tEl) tEl.textContent = track.name || 'SpoFlix';
     if (aEl) aEl.textContent = track.artist || '';
+    var stageLikeBtn = document.getElementById('lyricsStageLikeBtn');
+    if (stageLikeBtn) {
+      var isLikedNow = Array.isArray(state.likedSongs) && state.likedSongs.some(function (s) { return String(s.id) === String(track.id); });
+      stageLikeBtn.classList.toggle('liked', isLikedNow);
+      stageLikeBtn.setAttribute('aria-pressed', String(isLikedNow));
+      stageLikeBtn.title = isLikedNow ? 'Beğenilenlerden kaldır' : 'Beğen';
+    }
   }
   var ip = document.getElementById('lyricsIconPlay');
   var ipause = document.getElementById('lyricsIconPause');

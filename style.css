@@ -1878,3 +1878,49 @@ body.tv-mode .track-list-item:focus { outline: 3px solid var(--accent); outline-
     height: 100dvh !important;
   }
 }
+
+
+/* ── v12.2 Daily Audit & TV Modal Fixes (2026-12-30) ── */
+.search-loader-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.search-loader-copy strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.search-loader-copy span {
+  display: block;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Fullscreen lyrics stage liked heart state */
+.lyrics-stage-circle-btn.liked {
+  color: #ff2d55;
+  background: rgba(255, 45, 85, 0.18);
+  border-color: rgba(255, 45, 85, 0.45);
+}
+.lyrics-stage-circle-btn.liked svg {
+  fill: currentColor;
+}
+
+/* Compact drawer lyrics readable sizing (fits 8-10 lines cleanly) */
+#lyricsPanel:not(.is-fullscreen) .lyric-line,
+#lyricsPanel:not(.is-fullscreen) .braccato-lyrics {
+  font-size: 15px !important;
+  line-height: 1.6 !important;
+}
+#lyricsPanel:not(.is-fullscreen) .lyric-line {
+  padding: 6px 10px !important;
+}
+
+/* Ensure [hidden] ALWAYS hides modals on every browser including Tizen TV */
+.account-modal[hidden] {
+  display: none !important;
+}
